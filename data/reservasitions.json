@@ -1,0 +1,17 @@
+[
+  {
+    "number": "LH-7B3200",
+    "guest": {
+      "first_name": "arsenii",
+      "last_name": "Slavin",
+      "phone": "5536831306"
+    },
+    "room_number": 101,
+    "room_type": "Single",
+    "check_in": "2026-11-29",
+    "check_out": "2026-12-01",
+    "guest_count": 1,
+    "price_per_night": 60.0,
+    "status": "active"
+  }
+]

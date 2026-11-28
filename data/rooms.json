@@ -1,0 +1,122 @@
+[
+  {
+    "number": 101,
+    "room_type": "Single",
+    "capacity": 1,
+    "price": 60.0
+  },
+  {
+    "number": 102,
+    "room_type": "Single",
+    "capacity": 1,
+    "price": 60.0
+  },
+  {
+    "number": 103,
+    "room_type": "Single",
+    "capacity": 1,
+    "price": 60.0
+  },
+  {
+    "number": 104,
+    "room_type": "Single",
+    "capacity": 1,
+    "price": 60.0
+  },
+  {
+    "number": 105,
+    "room_type": "Single",
+    "capacity": 1,
+    "price": 60.0
+  },
+  {
+    "number": 106,
+    "room_type": "Single",
+    "capacity": 1,
+    "price": 60.0
+  },
+  {
+    "number": 201,
+    "room_type": "Double",
+    "capacity": 2,
+    "price": 95.0
+  },
+  {
+    "number": 202,
+    "room_type": "Double",
+    "capacity": 2,
+    "price": 95.0
+  },
+  {
+    "number": 203,
+    "room_type": "Double",
+    "capacity": 2,
+    "price": 95.0
+  },
+  {
+    "number": 204,
+    "room_type": "Double",
+    "capacity": 2,
+    "price": 95.0
+  },
+  {
+    "number": 205,
+    "room_type": "Double",
+    "capacity": 2,
+    "price": 95.0
+  },
+  {
+    "number": 206,
+    "room_type": "Double",
+    "capacity": 2,
+    "price": 95.0
+  },
+  {
+    "number": 207,
+    "room_type": "Double",
+    "capacity": 2,
+    "price": 95.0
+  },
+  {
+    "number": 208,
+    "room_type": "Double",
+    "capacity": 2,
+    "price": 95.0
+  },
+  {
+    "number": 301,
+    "room_type": "Family",
+    "capacity": 4,
+    "price": 150.0
+  },
+  {
+    "number": 302,
+    "room_type": "Family",
+    "capacity": 4,
+    "price": 150.0
+  },
+  {
+    "number": 303,
+    "room_type": "Family",
+    "capacity": 4,
+    "price": 150.0
+  },
+  {
+    "number": 304,
+    "room_type": "Family",
+    "capacity": 4,
+    "price": 150.0
+  },
+  {
+    "number": 401,
+    "room_type": "Suite",
+    "capacity": 3,
+    "price": 240.0
+  },
+  {
+    "number": 402,
+    "room_type": "Suite",
+    "capacity": 3,
+    "price": 240.0
+  }
+]
