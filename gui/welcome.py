@@ -1,5 +1,8 @@
+from distutils.dist import command_re
+
 import customtkinter as ctk
 from PIL import Image
+from gui.customer import CustomerPanel
 
 class WelcomeScreen(ctk.CTkFrame):
 
@@ -46,7 +49,8 @@ class WelcomeScreen(ctk.CTkFrame):
             button_frame,
             text="Customer Panel",
             width=250,
-            height=45
+            height=45,
+            command = self.open_customer_panel
         )
         customer_button.pack(side="left", padx=15)
 
@@ -57,3 +61,8 @@ class WelcomeScreen(ctk.CTkFrame):
             height=45
         )
         admin_button.pack(side="left", padx=15)
+
+    def open_customer_panel(self):
+        self.destroy()
+        customer_panel = CustomerPanel(self.master)
+        customer_panel.pack(fill="both", expand=True)
