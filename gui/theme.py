@@ -1,5 +1,6 @@
 
 from tkinter import font as tkfont
+from pathlib import Path
 
 BG = "#252B33"
 PANEL = "#2E343D"
@@ -13,6 +14,8 @@ RED_HOVER = "#97433C"
 
 HEADING = "Georgia"
 BODY = "Arial"
+
+WELCOME_BG = Path(__file__).resolve().parent.parent / "img" / "Rectangle.png"
 
 def heading(size):
     return (HEADING, size, "bold")
