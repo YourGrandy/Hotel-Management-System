@@ -1,0 +1,169 @@
+import datetime
+
+
+ROOM_DESCRIPTIONS = {
+    "single": "Cozy single room with comfortable bed, workspace, Wi-Fi & city view.",
+    "double": "Elegant double room with queen bed, lounge corner, Wi-Fi & city view.",
+    "family": "Spacious family suite for up to 4 guests with separate sleeping area & Wi-Fi.",
+    "suite": "Luxury executive suite with king bed, living area, Wi-Fi & panoramic view.",
+}
+
+
+class Room:
+    def __init__(self, room_id, name: str, price: float, capacity: int, description: str = ""):
+        self.id = room_id
+        self.name = name
+        self.price = float(price)
+        self.capacity = int(capacity)
+        self.description = description or ROOM_DESCRIPTIONS.get(
+            str(name).strip().lower(),
+            "Comfortable hotel room with Wi-Fi & city view."
+        )
+
+    def to_dict(self) -> dict:
+        return {
+            "number": self.id,
+            "room_type": self.name,
+            "capacity": self.capacity,
+            "price": self.price,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict, fallback_id=1):
+        room_id = data.get("number") or data.get("id") or data.get("room_id") or data.get("room_number") or fallback_id
+        name = data.get("room_type") or data.get("name") or data.get("type") or f"Room {room_id}"
+        price = float(data.get("price") or data.get("price_per_night") or data.get("rate") or 60.0)
+        capacity = int(data.get("capacity") or data.get("max_guests") or data.get("guests") or 1)
+        amenities = data.get("description") or data.get("amenities") or ""
+        if isinstance(amenities, list):
+            amenities = ", ".join(str(a) for a in amenities)
+        return cls(room_id=room_id, name=name, price=price, capacity=capacity, description=amenities)
+
+
+class Guest:
+    def __init__(self, first_name: str = "", last_name: str = "", email: str = "", phone: str = "", full_name: str = ""):
+        if full_name and not (first_name or last_name):
+            clean_full = " ".join(full_name.strip().split())
+            parts = clean_full.split(" ", 1)
+            self.first_name = parts[0]
+            self.last_name = parts[1] if len(parts) > 1 else ""
+        else:
+            self.first_name = " ".join(first_name.strip().split())
+            self.last_name = " ".join(last_name.strip().split())
+        self.email = email.strip().lower()
+        self.phone = phone.strip()
+
+    @property
+    def full_name(self) -> str:
+        return f"{self.first_name} {self.last_name}".strip()
+
+    def to_dict(self) -> dict:
+        return {
+            "first_name": self.first_name,
+            "last_name": self.last_name,
+            "email": self.email,
+            "phone": self.phone,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict):
+        nested = data.get("guest")
+        if isinstance(nested, dict):
+            return cls(
+                first_name=str(nested.get("first_name", "")),
+                last_name=str(nested.get("last_name", "")),
+                email=str(nested.get("email", "")),
+                phone=str(nested.get("phone", "")),
+                full_name=str(nested.get("full_name") or nested.get("name") or ""),
+            )
+
+        return cls(
+            full_name=str(data.get("guest_name") or data.get("name") or ""),
+            email=str(data.get("guest_email") or data.get("email") or ""),
+            phone=str(data.get("guest_phone") or data.get("phone") or ""),
+        )
+
+
+class Reservation:
+    def __init__(
+        self,
+        reservation_id: str,
+        room_id,
+        room_name: str,
+        guest: Guest,
+        check_in: str,
+        check_out: str,
+        guests_count: int,
+        nights: int,
+        price_per_night: float = 0.0,
+        total_price: float = None,
+        status: str = "active",
+    ):
+        self.reservation_id = reservation_id
+        self.room_id = room_id
+        self.room_name = room_name
+        self.guest = guest
+        self.check_in = check_in
+        self.check_out = check_out
+        self.guests_count = guests_count
+        self.nights = max(1, int(nights))
+        self.price_per_night = float(price_per_night)
+        if total_price is not None:
+            self.total_price = float(total_price)
+        else:
+            self.total_price = round(self.price_per_night * self.nights, 2)
+        if self.price_per_night == 0.0 and self.total_price > 0:
+            self.price_per_night = round(self.total_price / self.nights, 2)
+        self.status = status
+
+    def cancel(self):
+        self.status = "cancelled"
+
+    def to_dict(self) -> dict:
+        return {
+            "number": self.reservation_id,
+            "guest": self.guest.to_dict(),
+            "room_number": self.room_id,
+            "room_type": self.room_name,
+            "check_in": self.check_in,
+            "check_out": self.check_out,
+            "guest_count": self.guests_count,
+            "price_per_night": round(self.price_per_night, 2),
+            "total_price": round(self.total_price, 2),
+            "status": self.status,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict):
+        guest = Guest.from_dict(data)
+        room_id = data.get("room_number") or data.get("room_id") or "N/A"
+        check_in = data.get("check_in") or data.get("checkin") or "-"
+        check_out = data.get("check_out") or data.get("checkout") or "-"
+
+        nights = data.get("nights")
+        if nights is None:
+            try:
+                d_in = datetime.date.fromisoformat(str(check_in)[:10])
+                d_out = datetime.date.fromisoformat(str(check_out)[:10])
+                nights = max(1, (d_out - d_in).days)
+            except ValueError:
+                nights = 1
+        else:
+            nights = max(1, int(nights))
+
+        price_per_night = float(data.get("price_per_night") or data.get("price") or 0.0)
+        total_price = float(data["total_price"]) if data.get("total_price") is not None else None
+
+        return cls(
+            reservation_id=data.get("number") or data.get("reservation_id") or data.get("id") or "N/A",
+            room_id=room_id,
+            room_name=data.get("room_type") or data.get("room_name") or f"Room #{room_id}",
+            guest=guest,
+            check_in=check_in,
+            check_out=check_out,
+            guests_count=int(data.get("guest_count") or data.get("guests") or 1),
+            nights=nights,
+            price_per_night=price_per_night,
+            total_price=total_price,
+            status=str(data.get("status", "active")).lower(),
+        )

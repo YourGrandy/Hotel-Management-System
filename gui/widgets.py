@@ -17,7 +17,9 @@ def button(parent, text, command, width=140, kind="gold", **optional):
     }[kind]
     return ctk.CTkButton(parent, command=command, width=width, fg_color=colors[0], hover_color=colors[1],
                          text_color=colors[2], font=theme.body(14, "bold"), text=text, **optional)
-
+def text(canvas, x, y, content, size=14, color=theme.WHITE, serif=False, anchor="center"):
+    font = theme.heading(size) if serif else theme.body(size)
+    return canvas.create_text(x, y, text=content, fill=color, font=font, anchor=anchor)
 
 # def __init__(self,
 #                  master: Any,

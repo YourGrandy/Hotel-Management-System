@@ -36,12 +36,12 @@ class WelcomeScreen(ctk.CTkFrame):
             width=210,
             height=45,
             kind="ghost",
-            command=self.open_customer_panel
+            command=self.open_admin_login
         )
 
     def open_customer_panel(self):
         self.destroy()
-        customer_panel = CustomerPanel(self.master)
+        customer_panel = CustomerPanel(self.master, self.hotel)
         customer_panel.pack(fill="both", expand=True)
     
     def open_admin_login(self):

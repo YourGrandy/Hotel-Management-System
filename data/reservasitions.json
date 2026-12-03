@@ -1,17 +1,70 @@
 [
-  {
-    "number": "LH-7B3200",
-    "guest": {
-      "first_name": "arsenii",
-      "last_name": "Slavin",
-      "phone": "5536831306"
+    {
+        "number": "LH-7B3200",
+        "guest": {
+            "first_name": "arsenii",
+            "last_name": "Slavin",
+            "email": "",
+            "phone": "5536831306"
+        },
+        "room_number": 101,
+        "room_type": "Single",
+        "check_in": "2026-11-29",
+        "check_out": "2026-12-01",
+        "guest_count": 1,
+        "price_per_night": 60.0,
+        "total_price": 120.0,
+        "status": "active"
     },
-    "room_number": 101,
-    "room_type": "Single",
-    "check_in": "2026-11-29",
-    "check_out": "2026-12-01",
-    "guest_count": 1,
-    "price_per_night": 60.0,
-    "status": "active"
-  }
+    {
+        "number": "LH-0D177A",
+        "guest": {
+            "first_name": "Jusuf",
+            "last_name": "Masic",
+            "email": "jusuf.masic.jm@gmail.com",
+            "phone": "+90 552 142 2005"
+        },
+        "room_number": 402,
+        "room_type": "Suite",
+        "check_in": "2026-12-04",
+        "check_out": "2026-12-06",
+        "guest_count": 3,
+        "price_per_night": 240.0,
+        "total_price": 480.0,
+        "status": "cancelled"
+    },
+    {
+        "number": "LH-4FB7F3",
+        "guest": {
+            "first_name": "Sega",
+            "last_name": "Abbdoul Sy",
+            "email": "segaretard123@gmail.com",
+            "phone": "+90 557 213 45 21"
+        },
+        "room_number": 402,
+        "room_type": "Suite",
+        "check_in": "2026-12-03",
+        "check_out": "2026-12-04",
+        "guest_count": 1,
+        "price_per_night": 240.0,
+        "total_price": 240.0,
+        "status": "active"
+    },
+    {
+        "number": "LH-7009B1",
+        "guest": {
+            "first_name": "Jusuf",
+            "last_name": "Masic",
+            "email": "jusuf.masic.jm@gmail.com",
+            "phone": "552 142 20 05"
+        },
+        "room_number": 401,
+        "room_type": "Suite",
+        "check_in": "2026-12-10",
+        "check_out": "2026-12-15",
+        "guest_count": 3,
+        "price_per_night": 240.0,
+        "total_price": 1200.0,
+        "status": "cancelled"
+    }
 ]

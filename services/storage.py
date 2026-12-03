@@ -1,0 +1,63 @@
+import json
+import os
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+ROOMS_FILE = BASE_DIR / "data" / "rooms.json"
+LEGACY_RESERVATIONS_FILE = BASE_DIR / "data" / "reservasitions.json"
+DEFAULT_RESERVATIONS_FILE = BASE_DIR / "data" / "reservations.json"
+
+
+class Storage:
+    def __init__(self, rooms_file: Path = None, reservations_file: Path = None):
+        self.rooms_file = rooms_file or ROOMS_FILE
+        if reservations_file is not None:
+            self.reservations_file = reservations_file
+        elif LEGACY_RESERVATIONS_FILE.exists():
+            self.reservations_file = LEGACY_RESERVATIONS_FILE
+        else:
+            self.reservations_file = DEFAULT_RESERVATIONS_FILE
+
+    def load_rooms(self) -> list:
+        return self.load_list(self.rooms_file, key="rooms")
+
+    def load_reservations(self) -> list:
+        return self.load_list(self.reservations_file, key="reservations")
+
+    def save_reservations(self, items: list):
+        self.save_list(self.reservations_file, items, key="reservations")
+
+    def load_list(self, filepath: Path, key: str = None) -> list:
+        if not filepath.exists():
+            return []
+        try:
+            with open(filepath, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, list):
+                return data
+            if isinstance(data, dict) and key and isinstance(data.get(key), list):
+                return data[key]
+        except (json.JSONDecodeError, OSError):
+            return []
+        return []
+
+    #"atomic saving" - first save to temp then to original file (to not lose data if no power
+    def save_list(self, filepath: Path, items: list, key: str = None):
+        filepath.parent.mkdir(parents=True, exist_ok=True)
+        payload = items
+        if filepath.exists():
+            try:
+                with open(filepath, "r", encoding="utf-8") as f:
+                    existing = json.load(f)
+                if isinstance(existing, dict) and key:
+                    existing[key] = items
+                    payload = existing
+            except (json.JSONDecodeError, OSError):
+                payload = items
+
+        tmp_filepath = filepath.with_suffix(filepath.suffix + ".tmp")
+        with open(tmp_filepath, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=4, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_filepath, filepath)

@@ -2,7 +2,7 @@ import customtkinter as ctk
 from services.hotel_system import HotelSystem
 from gui.welcome import WelcomeScreen
 from gui.admin_login import AdminLogin
-# from gui.customer import CustomerPanel
+from gui.customer import CustomerPanel
 
 def main():
     root = ctk.CTk()
