@@ -1,0 +1,283 @@
+<!doctype html>
+<!--
+  LoftHouse — Design System reference page
+  Every value below is taken from index.html + src/css/style.css.
+  Sections without source material (principles, icon set) are omitted.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LoftHouse — Design System</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Raleway:wght@400;700&family=Roboto:wght@300&family=Open+Sans:ital,wght@0,500;0,700;1,500&display=swap" rel="stylesheet">
+<style>
+  /* ===== TOKENS (from style.css) ===== */
+  :root {
+    --gold: #D4C17F;  --gold-hover: #DDC676;
+    --charcoal: #242B33;  --slate: #2D343C;
+    --white: #FFFFFF;  --soft: #E7E7E7;  --placeholder: #BEBEBE;  --map: #626262;
+    --input: rgba(255,255,255,0.2);  --input-focus: rgba(255,255,255,0.25);
+    --veil: rgba(36,43,51,0.8);  --veil-hover: rgba(36,43,51,0.7);
+    --line: rgba(255,255,255,0.12);
+    --display: 'Playfair Display', serif;  --body: 'Raleway', sans-serif;  --light: 'Roboto', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--charcoal); color: var(--white); font-family: var(--body); font-size: 16px; line-height: 1.5; }
+  a { color: var(--white); text-decoration: none; transition: .5s; }
+  a:hover { color: var(--gold); }
+  .container { max-width: 1140px; margin: 0 auto; padding: 0 24px; }
+
+  /* ===== SECTIONS with Roman-numeral watermark ===== */
+  section { position: relative; padding: 96px 0; overflow: hidden; border-top: 1px solid var(--line); }
+  section::before { content: attr(data-n); position: absolute; right: 4%; top: -40px; font-family: var(--display); font-weight: 700; font-size: 400px; line-height: 1; color: #fff; opacity: .02; pointer-events: none; }
+  .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: .25em; text-transform: uppercase; color: var(--gold); margin-bottom: 12px; }
+  .title_2 { font-family: var(--display); font-weight: 700; font-size: 36px; color: var(--gold); margin: 0 0 40px; }
+  .note { color: var(--placeholder); font-size: 14px; max-width: 640px; }
+
+  /* ===== HEADER ===== */
+  header { padding: 64px 0 96px; }
+  .lockup { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; }
+  .lockup svg { width: 200px; height: auto; }
+  .lockup span { font-size: 13px; letter-spacing: .3em; }
+  header h1 { font-family: var(--display); color: var(--gold); font-size: 56px; line-height: 1.1; margin: 56px 0 16px; }
+  header .meta { color: var(--placeholder); font-size: 14px; letter-spacing: .05em; }
+
+  /* ===== COLOR ===== */
+  .swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; }
+  .sw { border: 1px solid var(--line); }
+  .sw .fill { height: 160px; }
+  .sw .meta { background: var(--slate); padding: 18px 20px; }
+  .sw b { display: block; font-size: 18px; }
+  .sw code { color: var(--placeholder); font-size: 14px; }
+  .sw p { margin: 8px 0 0; font-size: 14px; color: var(--soft); }
+  .ext { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 20px; margin-top: 40px; }
+  .ext div { display: flex; gap: 12px; align-items: center; font-size: 14px; }
+  .ext i { width: 44px; height: 44px; flex: none; border: 1px solid var(--line); }
+  .ext small { display: block; color: var(--placeholder); }
+
+  /* ===== TYPE ===== */
+  .type-row { display: grid; grid-template-columns: 240px 1fr; gap: 30px; padding: 28px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+  .type-row .spec { font-size: 13px; color: var(--placeholder); letter-spacing: .05em; }
+  .type-row .spec b { color: var(--white); display: block; font-size: 15px; letter-spacing: 0; }
+
+  /* ===== SIGNATURES ===== */
+  .sig { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 30px; }
+  .sig div { background: var(--slate); padding: 28px; }
+  .sig h3 { font-family: var(--display); color: var(--gold); font-size: 22px; margin: 0 0 10px; }
+  .sig p { margin: 0; font-size: 14px; color: var(--soft); }
+
+  /* ===== COMPONENTS (real class names from style.css) ===== */
+  .comp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 38px; }
+  .form { display: grid; grid-template-columns: 1fr 1fr; gap: 35px 30px; }
+  .form_input { padding: 12px; text-align: center; background: var(--input); color: #fff; font-size: 14px; border: none; font-family: var(--body); outline: none; transition: background-color .2s ease-in; }
+  .form_input:focus { background: var(--input-focus); }
+  .form_input::placeholder { color: var(--placeholder); }
+  .form_button { background: var(--gold); padding: 12px; color: #fff; border: none; font-family: var(--body); font-size: 14px; cursor: pointer; transition: background-color .2s ease-in; }
+  .form_button:hover { background: var(--gold-hover); }
+  .form_privacy { color: var(--soft); text-align: center; font-size: 13px; line-height: 1.23; grid-column: 1 / -1; margin: 0; }
+
+  .card { overflow: hidden; display: block; position: relative; height: 320px; color: #fff; }
+  .card_img { position: absolute; inset: 0; background: linear-gradient(135deg, #4a535c 0%, #2a3036 60%, #1d2227 100%); transition: all .3s ease-in; }
+  .card::after { opacity: 0; content: ""; position: absolute; inset: 15px; transition: .2s; border: 3px double rgba(255,255,255,.4); }
+  .card:hover::after { opacity: 1; }
+  .card:hover .card_img { transform: scale(1.1); filter: contrast(110%) brightness(1.2) saturate(1.2); }
+  .card_title { position: absolute; left: 50px; right: 20px; bottom: 44px; font-size: 24px; margin: 0; z-index: 9; }
+
+  .benefits_row { display: flex; gap: 70px; justify-content: space-between; }
+  .benefits_item { text-align: center; flex: 1; }
+  .benefits_item .ph { width: 64px; height: 64px; margin: 0 auto 30px; border: 1px dashed var(--placeholder); display: grid; place-items: center; font-size: 11px; color: var(--placeholder); }
+  .benefits_text { font-family: var(--light); font-weight: 300; font-size: 20px; line-height: 1.35; margin: 0; }
+
+  .video_link { position: relative; display: block; height: 320px; background: linear-gradient(120deg, #7b7563, #2b3036); }
+  .video_link::before { content: ""; position: absolute; inset: 0; background: var(--veil); transition: background .2s ease-in; }
+  .video_link:hover::before { background: var(--veil-hover); }
+  .play { position: absolute; left: 50%; top: 50%; width: 96px; height: 96px; transform: translate(-50%,-50%); border: 3px solid var(--gold); border-radius: 50%; transition: all .2s ease-in; }
+  .play::after { content: ""; position: absolute; left: 38px; top: 28px; border-left: 30px solid var(--gold); border-top: 19px solid transparent; border-bottom: 19px solid transparent; }
+  .video_link:hover .play { transform: translate(-50%,-50%) scale(1.2); }
+
+  .nav_demo { display: flex; gap: 45px; font-size: 16px; flex-wrap: wrap; }
+  .footer_demo { background: var(--slate); padding: 48px 40px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; font-size: 14px; letter-spacing: .05em; }
+  .footer_demo ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 15px; }
+  .link-bold { color: var(--gold); font-weight: 700; }
+  .cap { font-size: 12px; color: var(--placeholder); margin-top: 12px; letter-spacing: .05em; }
+
+  /* ===== LOCKUPS ===== */
+  .wm { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; }
+  .wm > div { border: 1px solid var(--line); min-height: 200px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; }
+  .wm svg { width: 170px; height: auto; }
+  .wm .sub { font-size: 11px; letter-spacing: .3em; }
+
+  /* ===== LAYOUT TOKENS ===== */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td, th { text-align: left; padding: 14px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--gold); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; font-size: 12px; }
+  td:first-child { color: var(--placeholder); }
+
+  footer { background: var(--slate); padding: 40px 0; font-size: 13px; color: var(--placeholder); letter-spacing: .1em; text-transform: uppercase; }
+  footer .container { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+
+  @media (max-width: 945px) {
+    .swatches, .comp-grid, .wm, .footer_demo, .form { grid-template-columns: 1fr; }
+    .benefits_row { flex-wrap: wrap; gap: 40px; }
+    .type-row { grid-template-columns: 1fr; gap: 8px; }
+    .title_2 { font-size: 28px; }
+    header h1 { font-size: 36px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== 1. HEADER ===== -->
+<header>
+  <div class="container">
+    <div class="lockup">
+      <svg viewBox="0 0 131 26" fill="none" xmlns="http://www.w3.org/2000/svg"><path id="lhpath" d="M0.441406 25V0.390625H3.5V21.9766H13.6602V25H0.441406ZM15.6289 19.7969V11.1133C15.6289 10.0117 16.1211 8.93359 17.1055 7.87891C18.3242 6.61328 19.8477 5.98047 21.6758 5.98047V8.82812C20.293 8.82812 19.332 9.40234 18.793 10.5508C18.6289 10.9023 18.5469 11.2539 18.5469 11.6055V19.3398C18.5469 20.207 18.9453 20.9453 19.7422 21.5547C20.3047 21.9766 20.9492 22.1875 21.6758 22.1875V25.0352C19.4492 25.0352 17.7266 24.1328 16.5078 22.3281C15.9219 21.4375 15.6289 20.5938 15.6289 19.7969ZM23.1875 25.0352V22.1875C24.4297 22.1875 25.3203 21.625 25.8594 20.5C26.0469 20.125 26.1406 19.7617 26.1406 19.4102V11.6055C26.1406 10.6445 25.7305 9.88281 24.9102 9.32031C24.3945 8.99219 23.8086 8.82812 23.1523 8.82812V5.98047C25.3086 5.98047 26.9727 6.85938 28.1445 8.61719C28.7305 9.48438 29.0234 10.3164 29.0234 11.1133V19.7969C29.0234 20.9453 28.5312 22.0586 27.5469 23.1367C26.3984 24.3789 24.9453 25.0117 23.1875 25.0352ZM31.168 10.4102V7.52734H33.4883V5.48828C33.4883 4.17578 33.9219 2.98047 34.7891 1.90234C35.75 0.777344 36.9922 0.203125 38.5156 0.179688H39.8164L39.1484 3.02734H38.4805C37.1445 3.09766 36.4648 3.91797 36.4414 5.48828V7.5625L38.832 7.52734V10.4102H36.4414V25H33.4883V10.4102H31.168ZM40.8008 9.03906V6.19141H43.1211V0.109375H46.1094V6.19141H48.3594V9.07422H46.1094V19.1641C46.1094 20.8281 46.7891 21.7539 48.1484 21.9414C48.4062 21.9883 48.6641 22.0117 48.9219 22.0117H49.4141L50.082 25H48.8164C45.9336 24.9766 44.1641 23.8984 43.5078 21.7656C43.2734 20.9688 43.1562 19.9844 43.1562 18.8125L43.1211 9.03906H40.8008ZM51.6641 25V0.390625H54.7227V11.1133H57.8867V14.1016H54.7227V25H51.6641ZM59.6445 14.1016V11.1133H62.7734V0.390625H65.8672V25H62.7734V14.1016H59.6445ZM68.6094 19.7969V11.1133C68.6094 10.0117 69.1016 8.93359 70.0859 7.87891C71.3047 6.61328 72.8281 5.98047 74.6562 5.98047V8.82812C73.2734 8.82812 72.3125 9.40234 71.7734 10.5508C71.6094 10.9023 71.5273 11.2539 71.5273 11.6055V19.3398C71.5273 20.207 71.9258 20.9453 72.7227 21.5547C73.2852 21.9766 73.9297 22.1875 74.6562 22.1875V25.0352C72.4297 25.0352 70.707 24.1328 69.4883 22.3281C68.9023 21.4375 68.6094 20.5938 68.6094 19.7969ZM76.168 25.0352V22.1875C77.4102 22.1875 78.3008 21.625 78.8398 20.5C79.0273 20.125 79.1211 19.7617 79.1211 19.4102V11.6055C79.1211 10.6445 78.7109 9.88281 77.8906 9.32031C77.375 8.99219 76.7891 8.82812 76.1328 8.82812V5.98047C78.2891 5.98047 79.9531 6.85938 81.125 8.61719C81.7109 9.48438 82.0039 10.3164 82.0039 11.1133V19.7969C82.0039 20.9453 81.5117 22.0586 80.5273 23.1367C79.3789 24.3789 77.9258 25.0117 76.168 25.0352ZM84.6758 19.9375V6.01562H87.6641V19.5859C87.6641 20.4297 88.0859 21.1328 88.9297 21.6953C89.4922 22.0469 90.1133 22.2227 90.793 22.2227V25.1758C88.543 25.1758 86.8086 24.2969 85.5898 22.5391C84.9805 21.6484 84.6758 20.7812 84.6758 19.9375ZM92.3398 25.1758V22.2227C93.6055 22.2227 94.5312 21.7188 95.1172 20.7109C95.3281 20.3359 95.4336 19.9609 95.4336 19.5859V6.01562H98.4219V19.9375C98.4219 21.0391 97.918 22.1289 96.9102 23.207C95.6914 24.4961 94.168 25.1523 92.3398 25.1758ZM100.461 20.0078L103.238 19.4805C103.238 20.5352 103.789 21.3672 104.891 21.9766C105.43 22.2344 105.945 22.375 106.438 22.3984V25.1758C104.164 25.1758 102.465 24.3555 101.34 22.7148C100.754 21.8477 100.461 20.9453 100.461 20.0078ZM100.637 11.3594C100.637 9.22656 101.609 7.64453 103.555 6.61328C104.492 6.12109 105.43 5.875 106.367 5.875V8.61719C105.289 8.61719 104.457 9.0625 103.871 9.95312C103.566 10.3984 103.414 10.8672 103.414 11.3594C103.414 12.1094 104 12.7188 105.172 13.1875C106.062 13.5625 107.785 14.0547 110.34 14.6641C111.934 14.9922 113.07 15.7773 113.75 17.0195C114.102 17.6758 114.277 18.4141 114.277 19.2344C114.277 21.4844 113.375 23.1484 111.57 24.2266C110.516 24.8594 109.309 25.1758 107.949 25.1758V22.3984C109.027 22.3984 109.93 22.0234 110.656 21.2734C111.172 20.7344 111.43 20.1016 111.43 19.375C111.43 18.4375 110.504 17.6875 108.652 17.125C108.184 16.9844 107.434 16.7852 106.402 16.5273C105.301 16.2695 104.504 16.0586 104.012 15.8945C102.23 15.1914 101.152 14.125 100.777 12.6953C100.684 12.2734 100.637 11.8281 100.637 11.3594ZM107.914 8.65234V5.875C109.93 5.875 111.559 6.625 112.801 8.125C113.574 9.08594 113.961 10.0938 113.961 11.1484L111.184 11.6055C111.184 10.3164 110.48 9.41406 109.074 8.89844C108.652 8.73438 108.266 8.65234 107.914 8.65234ZM116.352 19.7969V11.0781C116.375 10 116.891 8.93359 117.898 7.87891C119.117 6.63672 120.594 6.00391 122.328 5.98047V8.75781C121.203 8.75781 120.324 9.25 119.691 10.2344C119.434 10.6562 119.305 11.043 119.305 11.3945V13.7852H127.18V11.3945C127.18 10.3398 126.641 9.56641 125.562 9.07422C125.07 8.83984 124.566 8.72266 124.051 8.72266V5.98047C125.668 5.98047 127.109 6.55469 128.375 7.70312C129.43 8.71094 129.969 9.82422 129.992 11.043V16.6328H119.305V19.7969C119.305 20.4531 119.68 21.0625 120.43 21.625C121.039 22.0469 121.684 22.2578 122.363 22.2578V25C120.23 25 118.555 24.1328 117.336 22.3984C116.68 21.4844 116.352 20.6172 116.352 19.7969ZM124.051 25V22.2227C125.457 22.2227 126.512 21.6133 127.215 20.3945C127.355 20.1367 127.461 19.8906 127.531 19.6562L130.027 20.5703C129.605 22.1875 128.645 23.4062 127.145 24.2266C126.184 24.7422 125.152 25 124.051 25Z" fill="white"/></svg>
+      <span>ЖИЛОЙ КОМПЛЕКС</span>
+    </div>
+    <h1>Design System</h1>
+    <div class="meta">v1 · Extracted from index.html + src/css/style.css · Tagline: <span style="color:var(--gold)">Жилой комплекс в историческом центре</span></div>
+  </div>
+</header>
+
+<!-- ===== 2. COLOR HIERARCHY ===== -->
+<section data-n="I">
+  <div class="container">
+    <div class="eyebrow">Color Hierarchy</div>
+    <h2 class="title_2">Gold on charcoal</h2>
+    <div class="swatches">
+      <div class="sw"><div class="fill" style="background:var(--gold)"></div><div class="meta"><b style="color:var(--gold)">Primary · Gold</b><code>#D4C17F</code><p>Section titles, hero headline, CTA buttons, link hover, bold links.</p></div></div>
+      <div class="sw"><div class="fill" style="background:var(--charcoal);box-shadow:inset 0 0 0 1px var(--line)"></div><div class="meta"><b>Secondary · Charcoal</b><code>#242B33</code><p>Page background, open mobile menu, video overlay at 80%.</p></div></div>
+      <div class="sw"><div class="fill" style="background:var(--slate);box-shadow:inset 0 0 0 1px var(--line)"></div><div class="meta"><b>Tertiary · Slate</b><code>#2D343C</code><p>Footer surface.</p></div></div>
+    </div>
+
+    <!-- ===== 3. EXTENDED PALETTE ===== -->
+    <div class="ext">
+      <div><i style="background:var(--gold-hover)"></i><span>#DDC676<small>Button hover</small></span></div>
+      <div><i style="background:#fff"></i><span>#FFFFFF<small>Text, links, logo</small></span></div>
+      <div><i style="background:var(--soft)"></i><span>#E7E7E7<small>Privacy note</small></span></div>
+      <div><i style="background:var(--placeholder)"></i><span>#BEBEBE<small>Placeholders</small></span></div>
+      <div><i style="background:var(--input)"></i><span>white 20%<small>Inputs (25% focus)</small></span></div>
+      <div><i style="background:var(--map)"></i><span>#626262<small>Map fallback</small></span></div>
+      <div><i style="background:#000"></i><span>#000000<small>Burger lines (closed)</small></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 4. TYPOGRAPHY ===== -->
+<section data-n="II">
+  <div class="container">
+    <div class="eyebrow">Typography</div>
+    <h2 class="title_2">Serif titles, airy sans body</h2>
+    <div class="type-row"><div class="spec"><b>Playfair Display 700</b>Hero 40px · titles 36px / 28px ≤945px · gold</div><div style="font-family:var(--display);color:var(--gold);font-size:40px;line-height:1.15">Жилой комплекс в историческом центре</div></div>
+    <div class="type-row"><div class="spec"><b>Playfair Display 700</b>Section title · .title_2</div><div style="font-family:var(--display);color:var(--gold);font-size:36px">Наши квартиры</div></div>
+    <div class="type-row"><div class="spec"><b>Raleway 700</b>Card titles 24px</div><div style="font-weight:700;font-size:24px">Апартаменты “Nice Loft”</div></div>
+    <div class="type-row"><div class="spec"><b>Raleway 400</b>Body 16px · line-height 1.5</div><div>ЖК LoftHouse – это проект бизнес-класса, расположенный в центре города, на Наб. реки Фонтанки 10-15.</div></div>
+    <div class="type-row"><div class="spec"><b>Raleway 400</b>Nav / footer 14px · +0.05em</div><div style="font-size:14px;letter-spacing:.05em">О комплексе &nbsp; Район &nbsp; Каталог квартир &nbsp; Ипотека &nbsp; Контакты</div></div>
+    <div class="type-row"><div class="spec"><b>Roboto 300</b>Benefit captions 20px · line-height 1.35</div><div style="font-family:var(--light);font-weight:300;font-size:20px">Рядом исторические парки и скверы</div></div>
+    <div class="type-row"><div class="spec"><b>Open Sans 500 / 700 / 500i</b>Loaded in &lt;head&gt;, unused in CSS</div><div style="font-family:'Open Sans',sans-serif;font-weight:500;color:var(--placeholder)">Available but not applied anywhere — candidate for removal.</div></div>
+  </div>
+</section>
+
+<!-- ===== 5. VISUAL SIGNATURES (observed in CSS; the site documents no principles) ===== -->
+<section data-n="III">
+  <div class="container">
+    <div class="eyebrow">Visual Signatures</div>
+    <h2 class="title_2">What makes it LoftHouse</h2>
+    <div class="sig">
+      <div><h3>Roman numerals</h3><p>II–V in Playfair 700 at 400px and 2% opacity sit behind sections as quiet chapter numbers.</p></div>
+      <div><h3>Double frame</h3><p>On hover, cards reveal a 3px double white border inset 15px while the image zooms to 1.1×.</p></div>
+      <div><h3>Square corners</h3><p>No border-radius anywhere: inputs, buttons, cards and media are all hard-edged.</p></div>
+      <div><h3>Charcoal veil</h3><p>Media sits under an 80% #242B33 overlay that lifts to 70% on hover.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 6. COMPONENTS ===== -->
+<section data-n="IV">
+  <div class="container">
+    <div class="eyebrow">Components</div>
+    <h2 class="title_2">Building blocks</h2>
+
+    <div class="comp-grid">
+      <div>
+        <form class="form" onsubmit="return false">
+          <input class="form_input" placeholder="Ваше имя">
+          <input class="form_input" placeholder="Ваш телефон">
+          <p class="form_privacy">*Мы никому не передаем ваши данные. И не сохраняем ваш номер в базу.</p>
+          <button class="form_button" style="grid-column:1/-1">Посмотреть район</button>
+        </form>
+        <div class="cap">.cta_form · .form_input · .form_privacy · .form_button</div>
+      </div>
+      <div>
+        <a class="card" href="#"><div class="card_img"></div><h3 class="card_title">Пентхаус “Loft Олимп”</h3></a>
+        <div class="cap">.card — hover to see the double frame + zoom (photo replaced by gradient)</div>
+      </div>
+    </div>
+
+    <div style="margin-top:64px">
+      <div class="benefits_row">
+        <div class="benefits_item"><div class="ph">icon</div><p class="benefits_text">Рядом исторические парки и скверы</p></div>
+        <div class="benefits_item"><div class="ph">icon</div><p class="benefits_text">Полностью обустроенный</p></div>
+        <div class="benefits_item"><div class="ph">icon</div><p class="benefits_text">10 фонтанов на территории</p></div>
+        <div class="benefits_item"><div class="ph">icon</div><p class="benefits_text">6 км велодорожек</p></div>
+      </div>
+      <div class="cap" style="text-align:center">.benefits_row — icon SVGs (bench, building, fountain, bicycle) not supplied, shown as placeholders</div>
+    </div>
+
+    <div class="comp-grid" style="margin-top:64px">
+      <div>
+        <a class="video_link" href="#"><span class="play"></span></a>
+        <div class="cap">.video_link — 80% veil, play icon scales 1.2× on hover (icon redrawn as a placeholder)</div>
+      </div>
+      <div>
+        <nav class="nav_demo"><a href="#">О комплексе</a><a href="#">Район</a><a href="#">Каталог квартир</a><a href="#">Ипотека</a><a href="#">Контакты</a></nav>
+        <div class="cap">.menu__list — white links, 0.5s fade to gold</div>
+        <div class="footer_demo" style="margin-top:32px">
+          <ul><li><a href="#">О комплексе</a></li><li><a href="#">Район</a></li><li><a href="#">Каталог квартир</a></li></ul>
+          <ul><li><a href="#">Сервисные услуги</a></li><li><a href="#">Программа лояльности</a></li></ul>
+          <ul><li>Отдел продаж: 10:00 - 20:00</li><li>E-mail: <a class="link-bold" href="#">vip@lofthouse.ru</a></li></ul>
+        </div>
+        <div class="cap">.footer — slate surface, 14px +0.05em, gold bold e-mail</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 7. WORDMARKS ===== -->
+<section data-n="V">
+  <div class="container">
+    <div class="eyebrow">Wordmarks · Lockups</div>
+    <h2 class="title_2">The mark in use</h2>
+    <div class="wm">
+      <div><svg viewBox="0 0 131 26"><use href="#lhpath"/></svg><span class="sub">ЖИЛОЙ КОМПЛЕКС</span><span class="cap">Header lockup</span></div>
+      <div style="background:var(--slate)"><svg viewBox="0 0 131 26"><use href="#lhpath"/></svg><span class="cap">Footer mark</span></div>
+      <div><span style="font-family:var(--display);color:var(--gold);font-size:28px">Район на карте</span><span class="cap">Section title treatment</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 8. LAYOUT TOKENS ===== -->
+<section data-n="VI">
+  <div class="container">
+    <div class="eyebrow">Layout</div>
+    <h2 class="title_2">Grid &amp; spacing</h2>
+    <div style="overflow-x:auto">
+    <table>
+      <tr><th>Token</th><th>Value</th><th>Used by</th></tr>
+      <tr><td>Container</td><td>1140px · narrow 840px</td><td>.container, .container--sm</td></tr>
+      <tr><td>Breakpoint</td><td>945px</td><td>Every grid collapses to one column / auto-fit 290px</td></tr>
+      <tr><td>Section padding</td><td>120px · 180px (60–90px mobile)</td><td>.benefits · .cta, .section_map, .feedback</td></tr>
+      <tr><td>Grid gaps</td><td>30px · 38px · 70px</td><td>Forms & footer · apartment cards · benefits row</td></tr>
+      <tr><td>Title spacing</td><td>88px below (44px mobile)</td><td>.apartments_title, .section_map_title</td></tr>
+      <tr><td>Motion</td><td>0.5s links · 0.3s ease-in images · 0.2s overlays</td><td>a, .card_img, .video_link</td></tr>
+    </table>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 9. FOOTER ===== -->
+<footer>
+  <div class="container"><span>LoftHouse Design System · v1</span><span>design/design-system.html · A4 summary: brand-book-a4.pdf</span></div>
+</footer>
+</body>
+</html>

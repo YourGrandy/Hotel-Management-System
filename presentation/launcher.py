@@ -17,7 +17,7 @@ from pathlib import Path
 PORT = 8765
 PRESENTATION_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = PRESENTATION_DIR.parent
-DECK_URL = f"http://localhost:{PORT}/claude%20presentations/lofthotel-presentation.html"
+DECK_URL = f"http://localhost:{PORT}/presentations/lofthotel-presentation.html"
 
 # Prefer the project's virtual environment, where customtkinter is installed
 VENV_PYTHON = PROJECT_ROOT / ".venv" / "Scripts" / "python.exe"

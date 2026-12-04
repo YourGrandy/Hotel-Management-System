@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Objects All the Way Down — Programming 2</title>
+
+<!-- Fonts: JetBrains Mono (Google Fonts) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;700;800&display=swap" rel="stylesheet">
+
+<style>
+/* ===========================================
+   CSS CUSTOM PROPERTIES (THEME)
+   Change these to restyle the whole deck
+   =========================================== */
+:root {
+    --stage-bg: #010409;      /* letterbox colour around the stage */
+    --slide-bg: #0d1117;      /* slide background (GitHub dark) */
+    --panel: #161b22;         /* code panels, title bar */
+    --border: #30363d;
+    --fg: #c9d1d9;            /* body text */
+    --muted: #6e7681;         /* comments, chrome */
+    --green: #39d353;         /* primary accent */
+    --amber: #e3b341;         /* secondary accent */
+    --kw: #ff7b72;            /* syntax: keywords */
+    --str: #a5d6ff;           /* syntax: strings */
+    --type: #d2a8ff;          /* syntax: types */
+    --fn: #79c0ff;            /* syntax: functions */
+
+    --font: 'JetBrains Mono', monospace;
+    --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   (full contents of viewport-base.css)
+   =========================================== */
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: var(--stage-bg, #000); }
+.deck-viewport { position: fixed; inset: 0; overflow: hidden; background: var(--stage-bg, #000); }
+.deck-stage {
+    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+    overflow: hidden; transform-origin: 0 0; background: var(--slide-bg, #fff);
+}
+.slide {
+    position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: hidden;
+    display: block; visibility: hidden; opacity: 0; pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+.slide.active, .slide.visible { visibility: visible; opacity: 1; pointer-events: auto; z-index: 1; }
+img, video, canvas, svg { max-width: 100%; max-height: 100%; }
+.deck-controls { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 1000; }
+@media print {
+    html, body { width: 1920px; height: auto; overflow: visible; background: #fff; }
+    .deck-viewport { position: static; overflow: visible; background: #fff; }
+    .deck-stage { position: static; width: auto; height: auto; transform: none !important; background: none; }
+    .slide { position: relative; display: block !important; visibility: visible !important; opacity: 1 !important;
+             pointer-events: auto !important; width: 1920px; height: 1080px; break-after: page; page-break-after: always; }
+    .slide:last-child { break-after: auto; page-break-after: auto; }
+    .deck-controls { display: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.2s !important; }
+}
+
+/* ===========================================
+   SLIDE BASE — terminal look
+   =========================================== */
+.slide { font-family: var(--font); color: var(--fg); transition: opacity .4s ease, visibility .4s; }
+
+/* CRT scanlines + vignette over every slide */
+.slide::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 5;
+    background:
+        repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 2px, transparent 2px 4px),
+        radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%);
+}
+
+/* Window title bar (macOS-style dots + path) */
+.bar {
+    position: absolute; top: 0; left: 0; right: 0; height: 64px;
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 14px; padding: 0 32px;
+    font-size: 20px; color: var(--muted);
+}
+.dot { width: 16px; height: 16px; border-radius: 50%; }
+.bar .file { margin-left: 24px; color: var(--fg); }
+
+/* Footer chrome */
+.foot {
+    position: absolute; left: 140px; right: 140px; bottom: 64px;
+    display: flex; justify-content: space-between;
+    font-size: 22px; color: var(--muted);
+    border-top: 1px dashed var(--border); padding-top: 22px;
+}
+.foot b { color: var(--amber); font-weight: 400; }
+
+/* Syntax colours */
+.k { color: var(--kw); } .s { color: var(--str); } .t { color: var(--type); }
+.f { color: var(--fn); } .c { color: var(--muted); } .p { color: var(--green); }
+em { font-style: normal; color: var(--green); text-shadow: 0 0 30px rgba(57,211,83,.45); }
+
+/* Blinking block cursor */
+.cursor {
+    display: inline-block; width: .5em; height: .9em; background: var(--green);
+    vertical-align: -0.05em; animation: blink 1s steps(1) infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+/* ===========================================
+   ANIMATIONS — .reveal elements fade up when
+   their slide becomes .visible. Use data-d
+   (in tenths of a second) to stagger.
+   =========================================== */
+.reveal {
+    opacity: 0; transform: translateY(16px);
+    transition: opacity .6s var(--ease-out-expo), transform .6s var(--ease-out-expo);
+}
+.slide.visible .reveal { opacity: 1; transform: none; }
+.reveal[data-d="1"]{transition-delay:.1s}.reveal[data-d="2"]{transition-delay:.2s}
+.reveal[data-d="3"]{transition-delay:.3s}.reveal[data-d="4"]{transition-delay:.4s}
+.reveal[data-d="5"]{transition-delay:.5s}.reveal[data-d="6"]{transition-delay:.6s}
+.reveal[data-d="7"]{transition-delay:.7s}.reveal[data-d="8"]{transition-delay:.8s}
+.reveal[data-d="9"]{transition-delay:.9s}.reveal[data-d="10"]{transition-delay:1s}
+.reveal[data-d="12"]{transition-delay:1.2s}.reveal[data-d="14"]{transition-delay:1.4s}
+
+/* ===========================================
+   SLIDE 1 — TITLE
+   =========================================== */
+.title-body { position: absolute; left: 140px; top: 200px; right: 140px; }
+.title-body .ln { font-size: 30px; line-height: 1.7; }
+.title-body h1 {
+    font-size: 150px; font-weight: 800; line-height: .95; letter-spacing: -4px;
+    color: #fff; margin: 48px 0 36px;
+}
+.title-body .sub { font-size: 34px; }
+
+/* ===========================================
+   SLIDE 2 & 3 — shared heading
+   =========================================== */
+.head { position: absolute; left: 140px; top: 130px; right: 140px; }
+.head .ln { font-size: 24px; color: var(--muted); margin-bottom: 20px; }
+.head h2 { font-size: 68px; font-weight: 700; line-height: 1.12; letter-spacing: -1.5px; color: #fff; }
+
+/* Code panel */
+.code {
+    position: absolute; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 34px 40px;
+    font-size: 25px; line-height: 1.62; white-space: pre;
+}
+.code .tab {
+    position: absolute; top: -18px; left: 30px; background: var(--slide-bg);
+    border: 1px solid var(--border); border-radius: 6px; padding: 2px 14px;
+    font-size: 18px; color: var(--amber);
+}
+
+/* ===========================================
+   SLIDE 2 — CLASS vs OBJECT
+   =========================================== */
+.s2-code { left: 140px; top: 440px; width: 860px; height: 430px; }
+
+.arrow-new {
+    position: absolute; left: 1030px; top: 605px; width: 150px;
+    font-size: 22px; color: var(--green); text-align: center;
+}
+.arrow-new::after {
+    content: ""; display: block; height: 3px; margin-top: 10px;
+    background: linear-gradient(90deg, transparent, var(--green));
+    box-shadow: 0 0 12px var(--green);
+}
+
+.obj {
+    position: absolute; left: 1210px; width: 570px;
+    border: 2px solid var(--green); border-radius: 14px;
+    background: rgba(57,211,83,.05); padding: 22px 30px; font-size: 24px; line-height: 1.6;
+}
+.obj .name { color: #fff; font-weight: 700; border-bottom: 1px dashed var(--border);
+             padding-bottom: 10px; margin-bottom: 10px; font-size: 26px; }
+.obj .name span { color: var(--type); font-weight: 400; }
+.obj-1 { top: 440px; }
+.obj-2 { top: 670px; }
+
+/* ===========================================
+   SLIDE 3 — INHERITANCE
+   =========================================== */
+.tree { position: absolute; left: 140px; top: 430px; width: 780px; height: 440px; }
+.tree svg { position: absolute; inset: 0; overflow: visible; }
+.tree svg path {
+    fill: none; stroke: var(--green); stroke-width: 3;
+    stroke-dasharray: 400; stroke-dashoffset: 400;
+    transition: stroke-dashoffset 1s var(--ease-out-expo) .5s;
+    filter: drop-shadow(0 0 6px rgba(57,211,83,.6));
+}
+.slide.visible .tree svg path { stroke-dashoffset: 0; }
+
+.box {
+    position: absolute; width: 330px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 12px; font-size: 22px; line-height: 1.55;
+}
+.box .hd { padding: 12px 22px; border-bottom: 1px solid var(--border); color: #fff; font-weight: 700; font-size: 26px; }
+.box .bd { padding: 12px 22px; color: var(--fg); }
+.box.parent { left: 225px; top: 0; border-color: var(--amber); }
+.box.parent .hd { color: var(--amber); }
+.box.child-1 { left: 0; top: 260px; }
+.box.child-2 { left: 450px; top: 260px; }
+.box .bd .inh { color: var(--muted); }
+
+.s3-code { left: 1000px; top: 430px; width: 780px; height: 440px; font-size: 23px; }
+
+/* ===========================================
+   PROGRESS BAR + PAGE HINT (outside stage)
+   =========================================== */
+.progress { position: fixed; left: 0; bottom: 0; height: 4px; background: #39d353; z-index: 1000;
+            transition: width .4s var(--ease-out-expo); box-shadow: 0 0 10px #39d353; }
+
+/* ===========================================
+   INLINE EDITING — hover top-left corner or press E
+   =========================================== */
+.edit-hotzone { position: fixed; top: 0; left: 0; width: 80px; height: 80px; z-index: 10000; cursor: pointer; }
+.edit-toggle {
+    position: fixed; top: 16px; left: 16px; z-index: 10001;
+    width: 48px; height: 48px; border-radius: 10px; border: 1px solid #30363d;
+    background: #161b22; color: #39d353; font-size: 22px; cursor: pointer;
+    opacity: 0; pointer-events: none; transition: opacity .3s ease;
+}
+.edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
+.edit-toggle.active { background: #39d353; color: #0d1117; }
+body.editing [contenteditable="true"] { outline: 2px dashed rgba(227,179,65,.6); outline-offset: 4px; cursor: text; }
+body.editing .slide::after { display: none; }
+</style>
+</head>
+<body>
+
+<div class="edit-hotzone"></div>
+<button class="edit-toggle" id="editToggle" title="Edit mode (E)" aria-label="Toggle edit mode">✎</button>
+
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+    <!-- =========================================
+         SLIDE 1 — TITLE
+         ========================================= -->
+    <section class="slide active visible" aria-label="Slide 1: Title">
+        <div class="bar"><span class="dot" style="background:#ff5f56"></span><span class="dot" style="background:#ffbd2e"></span><span class="dot" style="background:#27c93f"></span><span class="file">~/programming-2/oop</span></div>
+        <div class="title-body">
+            <p class="ln reveal" data-d="1"><span class="p">$</span> javac Lecture.java <span class="c">&amp;&amp;</span> java Lecture</p>
+            <p class="ln c reveal" data-d="3">// compiling 3 ideas ... done</p>
+            <h1 class="reveal" data-d="6">Objects<br>all the way <em>down</em><span class="cursor"></span></h1>
+            <p class="sub reveal" data-d="9"><span class="k">class</span> → <span class="s">object</span> → <span class="k">inheritance</span></p>
+        </div>
+        <div class="foot reveal" data-d="12"><span>Programming 2 · <b>Marmara University</b></span><span>01 / 03</span></div>
+    </section>
+
+    <!-- =========================================
+         SLIDE 2 — CLASS vs OBJECT
+         ========================================= -->
+    <section class="slide" aria-label="Slide 2: Class versus object">
+        <div class="bar"><span class="dot" style="background:#ff5f56"></span><span class="dot" style="background:#ffbd2e"></span><span class="dot" style="background:#27c93f"></span><span class="file">~/programming-2/oop/Student.java</span></div>
+        <div class="head">
+            <p class="ln reveal" data-d="1">// 02 — the blueprint</p>
+            <h2 class="reveal" data-d="2">A <em>class</em> is the blueprint.<br>An <em>object</em> is what you build from it.</h2>
+        </div>
+
+        <div class="code s2-code reveal" data-d="4"><span class="tab">Student.java</span><span class="k">public class</span> <span class="t">Student</span> {
+    <span class="t">String</span> name;
+    <span class="t">int</span>    year;
+
+    <span class="k">void</span> <span class="f">study</span>(<span class="t">String</span> course) {
+        System.out.<span class="f">println</span>(
+            name + <span class="s">" studies "</span> + course);
+    }
+}</div>
+
+        <div class="arrow-new reveal" data-d="7">new ×2</div>
+
+        <div class="obj obj-1 reveal" data-d="8">
+            <div class="name">ayse <span>: Student</span></div>
+            <div>name = <span class="s">"Ayşe"</span></div>
+            <div>year = <span class="f">2</span></div>
+        </div>
+        <div class="obj obj-2 reveal" data-d="10">
+            <div class="name">can <span>: Student</span></div>
+            <div>name = <span class="s">"Can"</span></div>
+            <div>year = <span class="f">3</span></div>
+        </div>
+
+        <div class="foot"><span>One class · many objects · each with its own state</span><span>02 / 03</span></div>
+    </section>
+
+    <!-- =========================================
+         SLIDE 3 — INHERITANCE
+         ========================================= -->
+    <section class="slide" aria-label="Slide 3: Inheritance">
+        <div class="bar"><span class="dot" style="background:#ff5f56"></span><span class="dot" style="background:#ffbd2e"></span><span class="dot" style="background:#27c93f"></span><span class="file">~/programming-2/oop/Person.java</span></div>
+        <div class="head">
+            <p class="ln reveal" data-d="1">// 03 — the family tree</p>
+            <h2 class="reveal" data-d="2">Write it <em>once</em>.<br>Inherit it everywhere.</h2>
+        </div>
+
+        <!-- Class hierarchy diagram -->
+        <div class="tree">
+            <svg viewBox="0 0 780 440" aria-hidden="true">
+                <path d="M390 150 V205 H165 V260" />
+                <path d="M390 150 V205 H615 V260" />
+            </svg>
+            <div class="box parent reveal" data-d="3">
+                <div class="hd">Person</div>
+                <div class="bd">name<br>greet()</div>
+            </div>
+            <div class="box child-1 reveal" data-d="8">
+                <div class="hd">Student</div>
+                <div class="bd">studentId<br><span class="inh">+ name, greet()</span></div>
+            </div>
+            <div class="box child-2 reveal" data-d="9">
+                <div class="hd">Teacher</div>
+                <div class="bd">department<br><span class="inh">+ name, greet()</span></div>
+            </div>
+        </div>
+
+        <div class="code s3-code reveal" data-d="6"><span class="tab">Main.java</span><span class="k">class</span> <span class="t">Student</span> <span class="k">extends</span> <span class="t">Person</span> {
+    <span class="c">@Override</span>
+    <span class="k">void</span> <span class="f">greet</span>() {
+        System.out.<span class="f">println</span>(
+            <span class="s">"Hi, I'm "</span> + name + <span class="s">", a student"</span>);
+    }
+}
+
+<span class="t">Person</span> p = <span class="k">new</span> <span class="t">Student</span>();  <span class="c">// polymorphism</span>
+p.<span class="f">greet</span>();  <span class="c">// → Student's version runs</span></div>
+
+        <div class="foot"><span><b>extends</b> reuses code · <b>@Override</b> specialises it</span><span>03 / 03</span></div>
+    </section>
+
+</main>
+</div>
+
+<div class="progress" id="progress"></div>
+
+<script>
+/* ===========================================
+   SLIDE PRESENTATION CONTROLLER
+   Arrows / Space / PageUp/Down / Home/End,
+   mouse wheel, touch swipe, click-to-advance.
+   =========================================== */
+class SlidePresentation {
+    constructor() {
+        this.slides = document.querySelectorAll('.slide');
+        this.current = 0;
+        this.stage = document.getElementById('deckStage');
+        this.progress = document.getElementById('progress');
+        this.wheelLock = false;
+        this.setupStageScale();
+        this.setupKeyboardNav();
+        this.setupWheelNav();
+        this.setupTouchNav();
+        this.show((parseInt(location.hash.slice(1), 10) || 1) - 1); // oop-demo.html#3 opens slide 3
+    }
+
+    /* Scale the fixed 1920×1080 stage uniformly to fit the window */
+    setupStageScale() {
+        const scale = () => {
+            const f = Math.min(innerWidth / 1920, innerHeight / 1080);
+            const x = (innerWidth - 1920 * f) / 2;
+            const y = (innerHeight - 1080 * f) / 2;
+            this.stage.style.transform = `translate(${x}px, ${y}px) scale(${f})`;
+        };
+        scale();
+        addEventListener('resize', scale);
+    }
+
+    setupKeyboardNav() {
+        document.addEventListener('keydown', (e) => {
+            if (document.body.classList.contains('editing')) return;
+            if (['ArrowRight', 'ArrowDown', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); this.next(); }
+            if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); this.prev(); }
+            if (e.key === 'Home') this.show(0);
+            if (e.key === 'End') this.show(this.slides.length - 1);
+        });
+    }
+
+    setupWheelNav() {
+        addEventListener('wheel', (e) => {
+            if (this.wheelLock || document.body.classList.contains('editing')) return;
+            this.wheelLock = true;
+            e.deltaY > 0 ? this.next() : this.prev();
+            setTimeout(() => (this.wheelLock = false), 700);
+        }, { passive: true });
+    }
+
+    setupTouchNav() {
+        let sx = 0, sy = 0;
+        addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+        addEventListener('touchend', (e) => {
+            const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+            if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) dx < 0 ? this.next() : this.prev();
+        });
+    }
+
+    next() { this.show(this.current + 1); }
+    prev() { this.show(this.current - 1); }
+
+    show(i) {
+        this.current = Math.max(0, Math.min(i, this.slides.length - 1));
+        this.slides.forEach((s, n) => {
+            s.classList.toggle('active', n === this.current);
+            s.classList.toggle('visible', n === this.current);
+        });
+        this.progress.style.width = ((this.current + 1) / this.slides.length * 100) + '%';
+    }
+}
+const deck = new SlidePresentation();
+
+/* ===========================================
+   INLINE EDITOR
+   E or top-left hotzone toggles edit mode.
+   Edits auto-save to localStorage.
+   Ctrl+S downloads an edited copy of the file.
+   =========================================== */
+const editor = {
+    isActive: false,
+    key: 'oop-demo-edits',
+    targets() { return document.querySelectorAll('.slide h1, .slide h2, .slide p, .slide .code, .slide .obj div, .slide .box div, .slide .foot span, .slide .arrow-new'); },
+    toggleEditMode() {
+        this.isActive = !this.isActive;
+        document.body.classList.toggle('editing', this.isActive);
+        document.getElementById('editToggle').classList.toggle('active', this.isActive);
+        this.targets().forEach(el => el.setAttribute('contenteditable', this.isActive ? 'true' : 'false'));
+        if (!this.isActive) this.save();
+    },
+    save() { try { localStorage.setItem(this.key, document.getElementById('deckStage').innerHTML); } catch (_) {} },
+    restore() {
+        try { const h = localStorage.getItem(this.key); if (h) { document.getElementById('deckStage').innerHTML = h; deck.slides = document.querySelectorAll('.slide'); deck.show(0); } } catch (_) {}
+    },
+    download() {
+        const wasActive = this.isActive; if (wasActive) this.toggleEditMode();
+        const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+        a.download = 'oop-demo.html'; a.click();
+    }
+};
+editor.restore();
+document.getElementById('deckStage').addEventListener('input', () => editor.save());
+
+const editToggle = document.getElementById('editToggle');
+const hotzone = document.querySelector('.edit-hotzone');
+let hideTimeout = null;
+editToggle.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('mouseenter', () => { clearTimeout(hideTimeout); editToggle.classList.add('show'); });
+hotzone.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+editToggle.addEventListener('mouseenter', () => clearTimeout(hideTimeout));
+editToggle.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+document.addEventListener('keydown', (e) => {
+    if ((e.key === 'e' || e.key === 'E') && e.target.getAttribute('contenteditable') !== 'true') editor.toggleEditMode();
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); editor.download(); }
+});
+</script>
+</body>
+</html>
