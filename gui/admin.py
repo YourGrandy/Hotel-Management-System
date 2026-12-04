@@ -1,10 +1,18 @@
 import customtkinter as ctk
 from .widgets import button, label
 from . import theme
+from .admin_reports import Dashboard, Rooms, Reservations
+
+SECTIONS = {
+    "Dashboard": Dashboard, "Rooms": Rooms, "Reservations": Reservations
+}
 
 class MyAdminPage(ctk.CTkFrame):
     def __init__(self, master, hotel, **options):
         super().__init__(master, fg_color=theme.BG)
+        self.holder = None
+        self.menu_buttons = {}
+        self.hotel = hotel
 
         menu = ctk.CTkFrame(self, width=250, corner_radius=0, fg_color=theme.PANEL)
         menu.pack(side="left", fill="y")
@@ -14,18 +22,35 @@ class MyAdminPage(ctk.CTkFrame):
 
         brand_name = label(menu, text="LoftHouse", serif=True, size=30)
         admin_sidebar_label = label(menu, "ADMINISTRATION", color=theme.GOLD, size=14)
-        dashboard_btn = button(button_frame, text="Dashboard", kind='ghost', size=18, command=self.command, weight="normal", height=44)
-        rooms_btn = button(button_frame, text="Rooms", kind="ghost", size=18, command=self.command, weight="normal", height=44)
-        reservations_btn = button(button_frame, text="Reservations", size=18, kind='ghost', command=self.command, weight="normal", height=44)
-        dashboard_btn.pack(pady=(0, 8), fill='x')
-        rooms_btn.pack(pady=(0, 8), fill='x')
-        reservations_btn.pack(fill='x')
+        for btn in SECTIONS:
+            self.menu_buttons[btn] = button(button_frame, text=btn, command=lambda n=btn: self.open(n), kind="ghost", width=190, weight='normal', size=18, height=44)
+            self.menu_buttons[btn].pack(pady=3, fill='x')
+            self.menu_buttons[btn].pack_propagate(False)
 
         brand_name.pack(pady=(28, 6))
         admin_sidebar_label.pack(pady=(0, 38))
-        button_frame.pack(padx=6, fill='x')
+        button_frame.pack(fill='x', padx=20)
         button_frame.pack_propagate(False)
+        log_out_btn = button(menu, text="Log out", command=self.logout, width=190, height=44)
+        log_out_btn.pack(side="bottom", pady=30, padx=20, fill='x')
+        log_out_btn.pack_propagate(False)
+        self.content = ctk.CTkFrame(self, fg_color='transparent')
+        self.content.pack(expand=True, fill="both", side='left')
+        self.open("Dashboard")
 
+    def open(self, name):
+        if self.holder:
+            self.holder.destroy()
+        for key, item in self.menu_buttons.items():
+            item.configure(fg_color=theme.PANEL if name == key else "transparent")
+        self.holder = ctk.CTkFrame(self.content, fg_color=theme.BG)
+        self.holder.pack(fill="both", expand=True, padx=20, pady=20)
+        section = ctk.CTkScrollableFrame(self.holder, fg_color=theme.BG)
+        section.pack(fill="both", expand=True)
+        label(section, name, 30, theme.GOLD, serif=True).pack(anchor="w", pady=(0, 12))
+        view = SECTIONS[name](section, self.hotel)
+        view.pack(fill="both", expand=True)
 
-    def command(self):
-        pass
+    def logout(self):
+        self.hotel.isAdmin = False
+        self.hotel.show('welcome')
