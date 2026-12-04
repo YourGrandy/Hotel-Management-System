@@ -1,5 +1,10 @@
 from . import theme
 import customtkinter as ctk
+from tkinter import ttk
+
+def scale_of(widget):
+    """Screen scaling (for example 2.0 on a high resolution laptop)."""
+    return ctk.ScalingTracker.get_widget_scaling(widget)
 
 def label(parent, text, size=14, color=theme.WHITE, serif=False, **options):
     font = theme.heading(size) if serif else theme.body(size)
@@ -21,7 +26,81 @@ def text(canvas, x, y, content, size=14, color=theme.WHITE, serif=False, anchor=
     font = theme.heading(size) if serif else theme.body(size, weight)
     return canvas.create_text(x, y, text=content, fill=color, font=font, anchor=anchor, **options)
 
-# def text(self, x, y, value, size, anchor="center", justify="center", serif=False, color=theme.WHITE, **options): # For adding text to canvas
-    # font = theme.heading(size=size) if serif else theme.body(size=size)
-    # self.create_text(x, y, text=value, font=font, anchor=anchor, justify=justify, fill=color, **options)
-    # Justify - specifies how to justify the text within its bounding region. The value must be one of left, right, or center. This option will only matter if the text is displayed as multiple lines. The default value is left.
+def combo(parent, values, width=200):
+    box = ctk.CTkComboBox(parent, values=values, width=width, height=42, corner_radius=0,
+                          state="readonly", fg_color=theme.FIELD, border_color=theme.MUTED,
+                          button_color=theme.GOLD, button_hover_color=theme.GOLD_HOVER,
+                          text_color=theme.WHITE, font=theme.body(14))
+    box.set(values[0])
+    return box
+
+def set_text(field, value):
+    field.delete(0, "end")
+    field.insert(0, str(value))
+
+class Form(ctk.CTkFrame):
+    """A grid of captioned inputs. fields = [(key, caption, placeholder or list of choices)]"""
+
+    def __init__(self, parent, fields, columns=3, width=200):
+        super().__init__(parent, fg_color="transparent")
+        self.inputs = {}
+        for index, (key, caption, hint) in enumerate(fields):
+            cell = ctk.CTkFrame(self, fg_color="transparent")
+            cell.grid(row=index // columns, column=index % columns, padx=(0, 16), pady=6, sticky="w")
+            label(cell, caption, 12, theme.MUTED).pack(anchor="w")
+            if isinstance(hint, list):
+                self.inputs[key] = combo(cell, hint, width)
+            else:
+                self.inputs[key] = entry(cell, hint, width)
+            self.inputs[key].pack()
+
+    def values(self):
+        return {key: widget.get() for key, widget in self.inputs.items()}
+
+    def set(self, key, value):
+        widget = self.inputs[key]
+        if isinstance(widget, ctk.CTkComboBox):
+            widget.set(str(value))
+        else:
+            set_text(widget, value)
+
+class Table(ctk.CTkFrame):
+    """A dark ttk.Treeview with a scrollbar. columns = [(title, width)]"""
+
+    def __init__(self, parent, columns, height=10):
+        super().__init__(parent, fg_color=theme.PANEL, corner_radius=0)
+        scale = scale_of(self)
+        style = ttk.Style(self)
+        style.theme_use("clam")
+        style.configure("Hotel.Treeview", background=theme.PANEL, fieldbackground=theme.PANEL,
+                        foreground=theme.WHITE, borderwidth=0, rowheight=int(30 * scale),
+                        font=(theme.BODY, -int(13 * scale)))
+        style.configure("Hotel.Treeview.Heading", background=theme.BG, foreground=theme.GOLD,
+                        relief="flat", font=(theme.BODY, -int(13 * scale), "bold"))
+        style.map("Hotel.Treeview", background=[("selected", theme.GOLD)],
+                  foreground=[("selected", theme.BG)])
+        style.map("Hotel.Treeview.Heading", background=[("active", theme.FIELD)])
+
+        names = [title for title, _ in columns]
+        self.tree = ttk.Treeview(self, columns=names, show="headings", height=height,
+                                 style="Hotel.Treeview", selectmode="browse")
+        for title, width in columns:
+            self.tree.heading(title, text=title)
+            self.tree.column(title, width=int(width * scale), anchor="center")
+        bar = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
+        self.tree.configure(yscrollcommand=bar.set)
+        self.tree.pack(side="left", fill="both", expand=True)
+        bar.pack(side="right", fill="y")
+
+    def fill(self, rows):
+        """rows = [(unique id, [cell values])]"""
+        self.tree.delete(*self.tree.get_children())
+        for key, values in rows:
+            self.tree.insert("", "end", iid=str(key), values=values)
+
+    def selected(self):
+        chosen = self.tree.selection()
+        return chosen[0] if chosen else None
+
+    def on_select(self, function):
+        self.tree.bind("<<TreeviewSelect>>", lambda _event: function())
