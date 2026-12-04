@@ -1,27 +1,29 @@
-# Room management: Add, update, remove, and find rooms.
-# Reservations: Create, update, find, and cancel reservations.
-# Availability: Check whether a room is available for specific dates.
-# Validation: Prevent overlapping bookings and exceeding room capacity.
-# Statistics: Calculate occupancy rates, total revenue, and reservation counts.
 
 import datetime
 import re
 import uuid
 from models.entities import Room, Guest, Reservation
 from services.storage import Storage
+from gui.admin import MyAdminPage
+from gui.admin_login import AdminLogin
+from gui.customer import CustomerPanel
+from gui.welcome import WelcomeScreen
 
-ADMIN_USERNAME = "admin"
-ADMIN_PASSWORD_HASH = "Arsenii_aka_smallPenis_67"
+ADMIN_USERNAME = "Arsenii"
+ADMIN_PASSWORD_HASH = "67"
+PAGES = {"customer": CustomerPanel, "login": AdminLogin, "admin": MyAdminPage, "welcome": WelcomeScreen}
 
 # to check if email pattern is good
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 class HotelSystem:
-    def __init__(self):
+    def __init__(self, root):
         self.storage = Storage()
+        self.isAdmin = False
+        self.page = None
+        self.root = root
 
-    #checking if arseniis penis is actually small
     def check_login(self, username, password):
         return username.strip() == ADMIN_USERNAME and password.strip() == ADMIN_PASSWORD_HASH
 
@@ -236,3 +238,13 @@ class HotelSystem:
             updated_reservations.append(res_obj.to_dict())
 
         self.storage.save_reservations(updated_reservations)
+
+    def show(self, name, **options):
+            if name == 'admin' and not self.isAdmin:
+                name = 'login'
+            old = self.page
+            self.page = PAGES[name](self.root, self,  **options)
+            if old:
+                old.pack_forget()
+                self.root.after(50, old.destroy)
+            self.page.pack(fill="both", expand=True)
