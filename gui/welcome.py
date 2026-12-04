@@ -41,9 +41,7 @@ class WelcomeScreen(ctk.CTkFrame):
         )
 
     def open_customer_panel(self):
-        self.destroy()
-        customer_panel = CustomerPanel(self.master, self.hotel)
-        customer_panel.pack(fill="both", expand=True)
+        self.hotel.show('customer')
     
     def open_admin_login(self):
         self.hotel.show('admin')
