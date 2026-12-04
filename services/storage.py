@@ -24,6 +24,9 @@ class Storage:
     def load_reservations(self) -> list:
         return self.load_list(self.reservations_file, key="reservations")
 
+    def save_rooms(self, items: list):
+        self.save_list(self.rooms_file, items, key="rooms")
+
     def save_reservations(self, items: list):
         self.save_list(self.reservations_file, items, key="reservations")
 
