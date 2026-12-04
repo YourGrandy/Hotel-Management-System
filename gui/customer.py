@@ -5,7 +5,6 @@ import customtkinter as ctk
 from tkcalendar import DateEntry
 from . import theme
 from .widgets import label, entry, button
-from services.hotel_system import HotelSystem
 
 try:
     from PIL import Image, ImageOps
@@ -21,7 +20,7 @@ class CustomerPanel(ctk.CTkFrame):
     def __init__(self, parent_window, hotel=None):
         super().__init__(master=parent_window, fg_color=theme.BG)
         self.parent_window = parent_window
-        self.hotel = hotel if hotel is not None else HotelSystem()
+        self.hotel = hotel
         self._room_images_cache = {}
 
         ctk.set_appearance_mode("dark")
