@@ -66,5 +66,22 @@
         "price_per_night": 240.0,
         "total_price": 1200.0,
         "status": "cancelled"
+    },
+    {
+        "number": "LH-C6D831",
+        "guest": {
+            "first_name": "Arsenii",
+            "last_name": "Slavin",
+            "email": "arsenii@gmail.com",
+            "phone": "+79119872343"
+        },
+        "room_number": 401,
+        "room_type": "Suite",
+        "check_in": "2026-12-04",
+        "check_out": "2026-12-05",
+        "guest_count": 3,
+        "price_per_night": 240.0,
+        "total_price": 240.0,
+        "status": "active"
     }
 ]
