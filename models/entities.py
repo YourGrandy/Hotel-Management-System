@@ -7,6 +7,7 @@ ROOM_DESCRIPTIONS = {
     "family": "Spacious family suite for up to 4 guests with separate sleeping area & Wi-Fi.",
     "suite": "Luxury executive suite with king bed, living area, Wi-Fi & panoramic view.",
 }
+ROOM_TYPES = {"Single": 1, "Double": 2, "Family": 4, "Suite": 3}
 
 
 class Room:
@@ -28,7 +29,7 @@ class Room:
             "price": self.price,
         }
 
-    @classmethod
+    @classmethod # @classmethod tells python to pass the class itself as the first argument.
     def from_dict(cls, data: dict, fallback_id=1):
         room_id = data.get("number") or data.get("id") or data.get("room_id") or data.get("room_number") or fallback_id
         name = data.get("room_type") or data.get("name") or data.get("type") or f"Room {room_id}"
