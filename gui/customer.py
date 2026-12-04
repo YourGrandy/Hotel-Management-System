@@ -915,8 +915,4 @@ class CustomerPanel(ctk.CTkFrame):
             self.checkout_entry.set_date(min_checkout)
 
     def go_back_to_welcome(self):
-        from gui.welcome import WelcomeScreen
-
-        self.destroy()
-        welcome_screen = WelcomeScreen(self.parent_window, self.hotel)
-        welcome_screen.pack(fill="both", expand=True)
+        self.hotel.show('welcome')
