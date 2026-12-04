@@ -28,7 +28,8 @@ class AdminLogin(ctk.CTkFrame):
         
     def login(self):
         if self.hotel.check_login(self.username.get(), self.password.get()):
-            pass
+            self.hotel.isAdmin = True
+            self.hotel.show('admin')
         else:
             self.password.delete(0, 'end')
             messagebox.showerror("Login failed", "Wrong username or password")
