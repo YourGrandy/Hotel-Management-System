@@ -8,6 +8,7 @@ from gui.admin import MyAdminPage
 from gui.admin_login import AdminLogin
 from gui.customer import CustomerPanel
 from gui.welcome import WelcomeScreen
+from .validators import parse_date
 
 ADMIN_USERNAME = "Arsenii"
 ADMIN_PASSWORD_HASH = "67"
@@ -23,6 +24,8 @@ class HotelSystem:
         self.isAdmin = False
         self.page = None
         self.root = root
+        self.reservations = {r.reservation_id: r for r in self.load_reservations()}
+        self.rooms = {room.id: room for room in self.load_rooms()}
 
     def check_login(self, username, password):
         return username.strip() == ADMIN_USERNAME and password.strip() == ADMIN_PASSWORD_HASH
@@ -54,6 +57,13 @@ class HotelSystem:
         return [
             Room.from_dict(raw, fallback_id=idx)
             for idx, raw in enumerate(raw_rooms, start=1)
+        ]
+
+    def load_reservations(self):
+        raw_reservations = self.storage.load_reservations()
+        return [
+            Reservation.from_dict(raw)
+            for raw in raw_reservations
         ]
 
     def is_room_available(
@@ -159,6 +169,11 @@ class HotelSystem:
         self.storage.save_reservations(reservations)
         return new_reservation
 
+    def get_reservation(self, reservation_id):
+        for reservation in self.load_reservations():
+            if reservation.reservation_id == reservation_id:
+                return reservation
+
     def search_reservations(self, query):
         q = query.strip().lower()
         if not q:
@@ -239,6 +254,27 @@ class HotelSystem:
 
         self.storage.save_reservations(updated_reservations)
 
+    # room management (admin panel)
+    def get_room(self, number):
+        for room in self.load_rooms():
+            # the table returns ids as strings, rooms.json stores them as ints
+            if str(room.id) == str(number):
+                return room
+
+    def save_rooms(self, rooms):
+        self.storage.save_rooms([room.to_dict() for room in rooms])
+
+    def add_room(self, number, room_type, capacity, price):
+        room = Room(room_id=int(number), name=room_type, price=price, capacity=capacity)
+        self.save_rooms(self.load_rooms() + [room])
+
+    def update_room(self, number, room_type, capacity, price):
+        new_room = Room(room_id=int(number), name=room_type, price=price, capacity=capacity)
+        self.save_rooms([new_room if str(r.id) == str(number) else r for r in self.load_rooms()])
+
+    def delete_room(self, number):
+        self.save_rooms([r for r in self.load_rooms() if str(r.id) != str(number)])
+
     def show(self, name, **options):
             if name == 'admin' and not self.isAdmin:
                 name = 'login'
@@ -248,3 +284,35 @@ class HotelSystem:
                 old.pack_forget()
                 self.root.after(50, old.destroy)
             self.page.pack(fill="both", expand=True)
+
+    def daily_status(self, day):
+        day = parse_date(day)
+
+        staying = {r.room_id: r for r in self.load_reservations()
+            # check_in / check_out are stored as strings, so convert them to dates before comparing
+            if r.status == 'active' and parse_date(r.check_in) <= day < parse_date(r.check_out)
+        }
+        return [(room, staying.get(room.id)) for room in self.load_rooms()]
+
+    def occupancy(self, day):
+        stat = self.daily_status(day)
+        occupied = sum(1 for _, r in stat if r)
+        total = len(stat)
+        return {
+            'total': total, 'occupied': occupied, 'free': total - occupied, 'rate': round(occupied / total * 100, 1) if occupied else 0.0
+        }
+    
+    def statistics(self):
+        everything = list(self.reservations.values())
+        paid = [r for r in everything if r.status != 'cancelled']
+
+        return {
+            'total_reservations': len(everything),
+            'active': sum(1 for r in everything if r.status == 'active'),
+            'cancelled': len(everything) - len(paid),
+            'guests': sum(r.guests_count for r in paid),
+            'revenue': round(sum(r.total_price for r in paid), 2),
+            # avoid division by zero when there are no reservations
+            'avg_nights': round(sum(r.nights for r in paid) / len(paid), 1) if paid else 0,
+        }
+
