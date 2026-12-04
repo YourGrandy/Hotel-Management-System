@@ -27,7 +27,8 @@ class WelcomeScreen(ctk.CTkFrame):
             kind="gold",
             width=210,
             height=45,
-            command = self.open_customer_panel
+            command = self.open_customer_panel,
+            corner_radius=0
         )
 
         self.admin_button = button(
@@ -45,9 +46,7 @@ class WelcomeScreen(ctk.CTkFrame):
         customer_panel.pack(fill="both", expand=True)
     
     def open_admin_login(self):
-        self.destroy()
-        admin_login__panel = AdminLogin(self.master, self.hotel)
-        admin_login__panel.pack(fill="both", expand=True)
+        self.hotel.show('admin')
 
     def draw(self, event):
         self.width, self.height = event.width, event.height # get new width and height from the event object.
@@ -69,8 +68,8 @@ class WelcomeScreen(ctk.CTkFrame):
         text(canvas, self.width / 2, self.height * 0.36, "Your comfort in the\nheart of the city", 84, serif=True, color=theme.GOLD)
         text(canvas, self.width / 2, self.height * 0.56, "Book your room in a minute", size=28)
 
-        canvas.create_window(self.width / 2 - 20, self.height * 0.7, window=self.admin_button, anchor="e")
         canvas.create_window(self.width / 2 + 20, self.height * 0.7, window=self.customer_button, anchor="w")
+        canvas.create_window(self.width / 2 - 20, self.height * 0.7, window=self.admin_button, anchor="e")
 
         text(canvas, self.width / 2, self.height * 0.92,
                      "⌖  10-15 Fontanka Embankment          ☎  +7 (812) 123-45-67", size=18)
