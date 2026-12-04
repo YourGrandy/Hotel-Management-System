@@ -37,7 +37,8 @@ class WelcomeScreen(ctk.CTkFrame):
             width=210,
             height=45,
             kind="ghost",
-            command=self.open_admin_login
+            command=self.open_admin_login,
+            corner_radius=0
         )
 
     def open_customer_panel(self):
