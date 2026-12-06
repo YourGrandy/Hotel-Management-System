@@ -24,8 +24,6 @@ class HotelSystem:
         self.isAdmin = False
         self.page = None
         self.root = root
-        self.reservations = {r.reservation_id: r for r in self.load_reservations()}
-        self.rooms = {room.id: room for room in self.load_rooms()}
 
     def check_login(self, username, password):
         return username.strip() == ADMIN_USERNAME and password.strip() == ADMIN_PASSWORD_HASH
@@ -57,14 +55,14 @@ class HotelSystem:
         return [
             Room.from_dict(raw, fallback_id=idx)
             for idx, raw in enumerate(raw_rooms, start=1)
-        ]
+        ] # returns a list of Room objects (check entities.py)
 
     def load_reservations(self):
         raw_reservations = self.storage.load_reservations()
         return [
             Reservation.from_dict(raw)
             for raw in raw_reservations
-        ]
+        ] # returns a list of Reservation objects (check entities.py)
 
     def is_room_available(
         self,
@@ -292,7 +290,8 @@ class HotelSystem:
             # check_in / check_out are stored as strings, so convert them to dates before comparing
             if r.status == 'active' and parse_date(r.check_in) <= day < parse_date(r.check_out)
         }
-        return [(room, staying.get(room.id)) for room in self.load_rooms()]
+        return [(room, staying.get(room.id, None)) for room in self.load_rooms()] 
+        # returns a list of tuples of (Room, 101) or (Room, None) format.
 
     def occupancy(self, day):
         stat = self.daily_status(day)
@@ -303,7 +302,7 @@ class HotelSystem:
         }
     
     def statistics(self):
-        everything = list(self.reservations.values())
+        everything = self.load_reservations()
         paid = [r for r in everything if r.status != 'cancelled']
 
         return {
