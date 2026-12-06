@@ -43,8 +43,9 @@ class Storage:
         except (json.JSONDecodeError, OSError):
             return []
         return []
+    # reservations file is a list of json objects. This function returns a list of Python dictionaries
 
-    #"atomic saving" - first save to temp then to original file (to not lose data if no power
+    #"atomic saving" - first save to temp then to original file (to not lose data if no power)
     def save_list(self, filepath: Path, items: list, key: str = None):
         filepath.parent.mkdir(parents=True, exist_ok=True)
         payload = items

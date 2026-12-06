@@ -29,7 +29,7 @@ class Room:
             "price": self.price,
         }
 
-    @classmethod # @classmethod tells python to pass the class itself as the first argument.
+    @classmethod # @classmethod tells python to pass the class itself as the first argument. if we had just instance method we would have to do room = Room(....) and after room.from_dict
     def from_dict(cls, data: dict, fallback_id=1):
         room_id = data.get("number") or data.get("id") or data.get("room_id") or data.get("room_number") or fallback_id
         name = data.get("room_type") or data.get("name") or data.get("type") or f"Room {room_id}"
@@ -39,6 +39,7 @@ class Room:
         if isinstance(amenities, list):
             amenities = ", ".join(str(a) for a in amenities)
         return cls(room_id=room_id, name=name, price=price, capacity=capacity, description=amenities)
+        # It is hard to read cuz Room.room_id doesn't exist. To access it use room = Room.from_dict(...); room.id
 
 
 class Guest:
@@ -84,7 +85,7 @@ class Guest:
             phone=str(data.get("guest_phone") or data.get("phone") or ""),
         )
 
-
+# If u wonder how u ended up in this .. python project reading YourGrandy's comments in Jusuf Masic code. Well idk myself))
 class Reservation:
     def __init__(
         self,

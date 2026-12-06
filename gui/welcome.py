@@ -6,7 +6,7 @@ from PIL import Image, ImageOps, ImageTk
 from gui.customer import CustomerPanel
 from gui.admin_login import AdminLogin
 from . import theme
-from .widgets import button, text
+from .widgets import button, text, Form
 
 class WelcomeScreen(ctk.CTkFrame):
 

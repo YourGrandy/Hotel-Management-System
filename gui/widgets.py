@@ -56,13 +56,18 @@ class Form(ctk.CTkFrame):
 
     def values(self):
         return {key: widget.get() for key, widget in self.inputs.items()}
+    # Here widget is entry or combo widgets from widgets.py
+    # CTkEntry.get() returns the text currently in the entry as a Python string. If it's empty returns ""
+    # CTkComboBox.get() returns the text currently shown in the combo box as a python string
 
     def set(self, key, value):
         widget = self.inputs[key]
         if isinstance(widget, ctk.CTkComboBox):
             widget.set(str(value))
+            # CTkComboBox.set("val") changes the text displayed in the combo box to "val". The string can be outside the dropdown’s values list.
         else:
             set_text(widget, value)
+            # Not a customtkinter method. You can find this method on the line 37 widgets.py
 
 class Table(ctk.CTkFrame):
     """A dark ttk.Treeview with a scrollbar. columns = [(title, width)]"""
