@@ -45,7 +45,7 @@ class MyAdminPage(ctk.CTkFrame):
             item.configure(fg_color=theme.PANEL if name == key else "transparent")
         self.holder = ctk.CTkFrame(self.content, fg_color=theme.BG)
         self.holder.pack(fill="both", expand=True, padx=20, pady=20)
-        section = ctk.CTkScrollableFrame(self.holder, fg_color=theme.BG)
+        section = ctk.CTkScrollableFrame(self.holder, fg_color=theme.BG, border_color=theme.WHITE, border_width=1, corner_radius=20)
         section.pack(fill="both", expand=True)
         label(section, name, 30, theme.GOLD, serif=True).pack(anchor="w", pady=(0, 12))
         view = SECTIONS[name](section, self.hotel)
