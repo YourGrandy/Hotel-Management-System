@@ -41,7 +41,7 @@ class DateReport(ctk.CTkFrame):
         self.form = Form(row, [("day", "Date (YYYY-MM-DD)", "YYYY-MM-DD")])
         self.form.pack(side="left")
         self.form.set("day", date.today())
-        button(row, "Show", command=self.refresh, width=100).pack(side="left", anchor="s", pady=6)
+        button(row, "Show", command=self.refresh, width=100).pack(side="left", pady=6)
         self.body = ctk.CTkFrame(self, fg_color="transparent")
         self.body.pack(fill="both", expand=True)
         self.refresh()
@@ -49,6 +49,7 @@ class DateReport(ctk.CTkFrame):
     def refresh(self):
         day = self.form.values()["day"]
         info = self.hotel.occupancy(day)  # raises an error before the screen is cleared
+        # CTkFrame.winfo_children returns a list of the frame's direct child widgets
         for child in self.body.winfo_children():
             child.destroy()
         self.render(day, info)
@@ -57,10 +58,35 @@ class DateReport(ctk.CTkFrame):
         pass
 
 
-class Dashboard(DateReport):
-    def render(self, day, info):
+class Dashboard(ctk.CTkFrame):
+    def __init__(self, master, hotel):
+        super().__init__(master=master, fg_color=theme.BG)
+        self.hotel = hotel
+        self.body = ctk.CTkFrame(self, fg_color='transparent')
+        self.body.pack(fill="both", expand=True)
+        top_frame = ctk.CTkFrame(self.body, fg_color='transparent')
+        top_frame.pack(side='top', expand=True, anchor='center')
+        self.form = Form(top_frame, [("date", "Date (YYYY-MM-DD)", "YYYY-MM-DD")])
+        self.form.set("date", str(date.today()))
+        self.form.pack(expand=True, side='left', anchor='s')
+        btn = button(top_frame, "Show", command=self.refresh, kind="gold")
+        btn.pack(side='left', expand=True, anchor='s', pady=6)
+        self.row = ctk.CTkFrame(self.body, fg_color='transparent')
+        self.row.pack(fill='x')
+        self.refresh()
+
+    def refresh(self):
+        day = self.form.values()['date']
+        info = self.hotel.occupancy(day)
+
+        for child in self.row.winfo_children():
+            child.destroy()
+        self.render(info)
+        pass
+
+    def render(self, info):
         stats = self.hotel.statistics()
-        cards(self.body, [("Total rooms", info["total"]), ("Occupied rooms", info["occupied"]),
+        cards(self.row, [("Total rooms", info["total"]), ("Occupied rooms", info["occupied"]),
                             ("Free rooms", info["free"]), ("Occupancy rate", f"{info['rate']:g}%"),
                             ("Active reservations", stats["active"]), ("Total guests", stats["guests"]),
                             ("Total revenue", f"${stats['revenue']:,.2f}")], columns=4)
