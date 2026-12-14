@@ -212,8 +212,8 @@ class HotelSystem:
         for raw in raw_reservations:
             res_obj = Reservation.from_dict(raw)
             if res_obj.reservation_id == reservation_id:
-                if res_obj.status == "cancelled":
-                    raise ValueError("Cancelled reservations cannot be modified.")
+                if res_obj.status != "active":
+                    raise ValueError(f"{res_obj.status.capitalize()} reservations cannot be modified.")
                 if not self.is_room_available(
                     res_obj.room_id,
                     new_checkin,
@@ -246,7 +246,7 @@ class HotelSystem:
 
         for raw in raw_reservations:
             res_obj = Reservation.from_dict(raw)
-            if res_obj.reservation_id == reservation_id:
+            if res_obj.reservation_id == reservation_id and res_obj.status == "active":
                 res_obj.cancel()
             updated_reservations.append(res_obj.to_dict())
 
@@ -288,7 +288,7 @@ class HotelSystem:
 
         staying = {r.room_id: r for r in self.load_reservations()
             # check_in / check_out are stored as strings, so convert them to dates before comparing
-            if r.status == 'active' and parse_date(r.check_in) <= day < parse_date(r.check_out)
+            if r.status != 'cancelled' and parse_date(r.check_in) <= day < parse_date(r.check_out)
         }
         return [(room, staying.get(room.id, None)) for room in self.load_rooms()] 
         # returns a list of tuples of (Room, 101) or (Room, None) format.

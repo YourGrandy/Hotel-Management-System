@@ -629,7 +629,7 @@ class CustomerPanel(ctk.CTkFrame):
             return
 
         for res in reversed(matches):
-            is_active = res.status != "cancelled"
+            is_active = res.status == "active"
             contact_detail = res.guest.email or res.guest.phone
             contact_text = f" ({contact_detail})" if contact_detail else ""
 

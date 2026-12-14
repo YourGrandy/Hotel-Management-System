@@ -334,26 +334,7 @@ h2 { font-family: var(--display); font-weight: 700; font-size: 72px; line-height
 .step.hl { border-left: 4px solid var(--gold); }
 
 /* ===========================================
-   SLIDE 13 — COMMIT CONVENTION
-   =========================================== */
-.fmt { left: 120px; top: 320px; font-family: var(--mono); font-size: 40px; background: #1d2329; border: 1px solid var(--line); padding: 22px 34px; }
-.fmt .k { color: var(--gold); } .fmt .c { color: var(--muted); }
-.bars { left: 120px; top: 470px; width: 820px; }
-.brow { display: grid; grid-template-columns: 140px 1fr 50px; align-items: center; gap: 18px; margin-bottom: 16px; }
-.brow b { font-family: var(--mono); font-size: 24px; color: var(--gold); font-weight: 500; }
-.brow .track { height: 34px; background: rgba(255,255,255,.05); }
-.brow .fill { height: 100%; background: var(--gold); width: 0; transition: width 1.2s var(--ease) .4s; }
-.slide.visible .brow .fill { width: var(--w); }
-.brow span { font-size: 24px; text-align: right; }
-.bars .total { font-size: 20px; color: var(--muted); margin-top: 18px; }
-.log { left: 1020px; top: 320px; width: 780px; }
-.log .h { font-size: 18px; letter-spacing: .3em; text-transform: uppercase; color: var(--gold); font-weight: 700; margin-bottom: 10px; }
-.log div.c { font-family: var(--mono); font-size: 20px; padding: 13px 0; border-bottom: 1px solid var(--line); color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.log div.c b { color: var(--gold); font-weight: 500; }
-.log div.c i { font-style: normal; color: #7d8790; margin-right: 14px; }
-
-/* ===========================================
-   SLIDE 14 — CLOSING
+   SLIDE 13 — CLOSING
    =========================================== */
 .s14-bg { inset: 0; background: url('img/welcome-bg.jpg') center / cover; }
 .s14-bg::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, rgba(36,43,51,.7) 0%, rgba(36,43,51,.95) 70%); }
@@ -489,10 +470,10 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(212,193,127,.7)
         <div class="tech reveal" data-d="6"><span class="ver">13.0</span><h3>Pillow</h3><p>Oda görselleri</p><span class="where">gui/welcome.py</span></div>
         <div class="tech reveal" data-d="7"><span class="ver">1.6</span><h3>tkcalendar</h3><p>Tarih seçici</p><span class="where">DateEntry</span></div>
         <div class="tech reveal" data-d="8"><span class="ver">std</span><h3>JSON</h3><p>Kalıcı veri</p><span class="where">data/*.json</span></div>
-        <div class="tech git reveal" data-d="9"><span class="ver">32 commit</span><h3>Git · GitHub</h3><p>Versiyon kontrolü</p><span class="where">conventional commits</span></div>
+        <div class="tech git reveal" data-d="9"><h3>Git · GitHub</h3><p>Versiyon kontrolü</p><span class="where">conventional commits</span></div>
         <div class="tech git reveal" data-d="10"><span class="ver">.venv</span><h3>pip</h3><p>Bağımlılıklar</p><span class="where">requirements.txt</span></div>
     </div>
-    <div class="pager"><b>02</b> / 14</div>
+    <div class="pager"><b>02</b> / 13</div>
 </section>
 
 <!-- =========================================
@@ -525,7 +506,7 @@ root.<span class="f">mainloop</span>()</div>
         <li class="reveal" data-d="10">Ortak bileşenler: <span class="mono">widgets.py</span></li>
         <li class="reveal" data-d="11">Mimari kurallar: <span class="mono">docs/</span></li>
     </ul>
-    <div class="pager"><b>03</b> / 14</div>
+    <div class="pager"><b>03</b> / 13</div>
 </section>
 
 <!-- =========================================
@@ -564,7 +545,7 @@ root.<span class="f">mainloop</span>()</div>
         <div class="reveal" data-d="7">Yetkisiz → <b>giriş ekranı</b></div>
         <div class="reveal" data-d="8">Eski ekran <b>destroy()</b> edilir</div>
     </div>
-    <div class="pager"><b>04</b> / 14</div>
+    <div class="pager"><b>04</b> / 13</div>
 </section>
 
 <!-- =========================================
@@ -588,7 +569,7 @@ root.<span class="f">mainloop</span>()</div>
             <div class="info"><h3>Suit</h3><div class="spec"><span>👤 3 kişi</span><span>401–402</span></div><div class="price">$240 <small>/ gece</small></div></div></div>
     </div>
     <div class="s5-total reveal" data-d="8"><b>numara · tip · kapasite · fiyat</b> → <span class="mono">data/rooms.json</span></div>
-    <div class="pager"><b>05</b> / 14</div>
+    <div class="pager"><b>05</b> / 13</div>
 </section>
 
 <!-- =========================================
@@ -626,7 +607,7 @@ root.<span class="f">mainloop</span>()</div>
         </div>
     </div>
     <div class="s6-sum reveal" data-d="8"><span>Oda 201 · 10–12 Aralık</span><span>2 gece × $95 =<b>$190</b></span></div>
-    <div class="pager"><b>06</b> / 14</div>
+    <div class="pager"><b>06</b> / 13</div>
 </section>
 
 <!-- =========================================
@@ -663,7 +644,7 @@ root.<span class="f">mainloop</span>()</div>
         <div class="reveal" data-d="7"><small>Toplam ücret</small><code>gece × fiyat</code> <b>= 5 × $95</b></div>
         <div class="reveal" data-d="8"><small>Kapasite</small><code>room.capacity ≥ kişi</code></div>
     </div>
-    <div class="pager"><b>07</b> / 14</div>
+    <div class="pager"><b>07</b> / 13</div>
 </section>
 
 <!-- =========================================
@@ -708,7 +689,7 @@ root.<span class="f">mainloop</span>()</div>
         <div class="reveal" data-d="8"><b>Odalar</b>ekle · güncelle · sil</div>
         <div class="reveal" data-d="9"><b>Rezervasyonlar</b>ara · güncelle · iptal</div>
     </div>
-    <div class="pager"><b>08</b> / 14</div>
+    <div class="pager"><b>08</b> / 13</div>
 </section>
 
 <!-- =========================================
@@ -745,7 +726,7 @@ root.<span class="f">mainloop</span>()</div>
         <span class="reveal" data-d="7">iptal → <b>askyesno</b></span>
         <span class="reveal" data-d="8">kayıt → <b>JSON</b></span>
     </div>
-    <div class="pager"><b>09</b> / 14</div>
+    <div class="pager"><b>09</b> / 13</div>
 </section>
 
 <!-- =========================================
@@ -792,7 +773,7 @@ Combobox · Treeview
 Scrollbar · Messagebox
 Toplevel</pre></div>
     </div>
-    <div class="pager"><b>10</b> / 14</div>
+    <div class="pager"><b>10</b> / 13</div>
 </section>
 
 <!-- =========================================
@@ -840,7 +821,7 @@ Toplevel</pre></div>
         <span class="reveal" data-d="11"><b>Çok biçimlilik</b> · render()</span>
         <span class="reveal" data-d="12"><b>Dekoratörler</b> · @property @classmethod</span>
     </div>
-    <div class="pager"><b>11</b> / 14</div>
+    <div class="pager"><b>11</b> / 13</div>
 </section>
 
 <!-- =========================================
@@ -873,56 +854,21 @@ Toplevel</pre></div>
         <div class="step reveal" data-d="7"><i>4</i><div><b>Sözlüğe çevir</b><code>reservation.to_dict()</code></div></div>
         <div class="step hl reveal" data-d="8"><i>5</i><div><b>Güvenli kaydet</b><code>önce .tmp dosyası → os.replace()</code></div></div>
     </div>
-    <div class="pager"><b>12</b> / 14</div>
+    <div class="pager"><b>12</b> / 13</div>
 </section>
 
 <!-- =========================================
-     SLIDE 13 — COMMIT CONVENTION (git log)
-     ========================================= -->
-<section class="slide" data-n="XIII" aria-label="Commit kuralları">
-    <div class="chrome"><div class="wm"><span class="name">Loft<b>House</b></span><span class="sub">BOUTIQUE HOTEL</span></div>
-        <nav class="nav"><span>Genel</span><span>Mimari</span><span>Müşteri</span><span>Yönetici</span><span class="on">Kod</span></nav></div>
-    <div class="title-block">
-        <div class="eyebrow reveal" data-d="1">Git</div>
-        <h2 class="reveal" data-d="2">Commit kuralı</h2>
-    </div>
-    <div class="fmt reveal" data-d="3"><span class="k">tip</span>: <span class="c">kısa açıklama</span></div>
-    <div class="bars">
-        <div class="brow reveal" data-d="4"><b>ui</b><div class="track"><div class="fill" style="--w:100%"></div></div><span>7</span></div>
-        <div class="brow reveal" data-d="4"><b>feat</b><div class="track"><div class="fill" style="--w:86%"></div></div><span>6</span></div>
-        <div class="brow reveal" data-d="5"><b>chore</b><div class="track"><div class="fill" style="--w:71%"></div></div><span>5</span></div>
-        <div class="brow reveal" data-d="5"><b>docs</b><div class="track"><div class="fill" style="--w:57%"></div></div><span>4</span></div>
-        <div class="brow reveal" data-d="6"><b>assets</b><div class="track"><div class="fill" style="--w:57%"></div></div><span>4</span></div>
-        <div class="brow reveal" data-d="6"><b>refactor</b><div class="track"><div class="fill" style="--w:29%"></div></div><span>2</span></div>
-        <div class="brow reveal" data-d="7"><b>fix</b><div class="track"><div class="fill" style="--w:29%"></div></div><span>2</span></div>
-        <div class="total reveal" data-d="8">32 commit · 30'u kurala uygun</div>
-    </div>
-    <div class="log">
-        <div class="h reveal" data-d="4">git log --oneline</div>
-        <div class="c reveal" data-d="5"><i>f59b66d</i><b>feat:</b> add redirect to admin dashboard after successful login</div>
-        <div class="c reveal" data-d="6"><i>5cbe32e</i><b>fix:</b> remove HotelSystem import from customer panel</div>
-        <div class="c reveal" data-d="7"><i>5b25c2f</i><b>ui:</b> create an admin dashboard with sidebar</div>
-        <div class="c reveal" data-d="8"><i>b41acf7</i><b>refactor:</b> add show function for opening welcome screen</div>
-        <div class="c reveal" data-d="9"><i>627ffaf</i><b>ui:</b> add centralized color palette in theme</div>
-        <div class="c reveal" data-d="10"><i>731a899</i><b>docs:</b> add md files for working with ai agents</div>
-        <div class="c reveal" data-d="11"><i>dd31088</i><b>chore:</b> download tkcalendar lib</div>
-        <div class="c reveal" data-d="12"><i>62726a2</i><b>assets:</b> add welcome page background image</div>
-    </div>
-    <div class="pager"><b>13</b> / 14</div>
-</section>
-
-<!-- =========================================
-     SLIDE 14 — CLOSING + LAUNCH
+     SLIDE 13 — CLOSING + LAUNCH
      (the launch button is added by the script
       at the end, so saved edits can't remove it)
      ========================================= -->
-<section class="slide" data-n="XIV" aria-label="Kapanış">
+<section class="slide" data-n="XIII" aria-label="Kapanış">
     <div class="s14-bg zoom"></div>
     <div class="thanks">
         <div class="ty reveal" data-d="1">Teşekkürler</div>
         <div class="q reveal" data-d="3">Sorularınız?</div>
     </div>
-    <div class="pager"><b>14</b> / 14</div>
+    <div class="pager"><b>13</b> / 13</div>
 </section>
 
 </main>
@@ -1003,7 +949,7 @@ const deck = new SlidePresentation();
    =========================================== */
 const editor = {
     isActive: false,
-    key: 'lofthouse-deck-tr-v1',
+    key: 'lofthouse-deck-tr-v2',
     targets() { return document.querySelectorAll('.slide h2, .slide h3, .slide h4, .slide li, .slide td, .slide .eyebrow, .slide b, .slide .t, .slide .cap, .slide .q, .slide .ty, .slide .sub'); },
     toggleEditMode() {
         this.isActive = !this.isActive;
