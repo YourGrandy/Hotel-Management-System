@@ -25,6 +25,14 @@ follow their existing definitions in theme.py.
 
 - Headings: Georgia
 - Body: Arial
+- Numbers (prices, codes): Arial bold; Georgia has old-style digits that look uneven.
+
+Type scale (theme.py): `TEXT_SMALL` 11, `TEXT_BODY` 13, `TEXT_LEAD` 15,
+`TEXT_TITLE` 19, `TEXT_SECTION` 30, `TEXT_HERO` 42.
+
+CustomTkinter multiplies font sizes by the screen scaling, plain tk
+(canvas text, ttk widgets such as DateEntry) does not. For those, pass the
+size through `pixel_size()` in customer.py so the same token looks the same size.
 
 ## 3. Buttons
 
@@ -75,6 +83,30 @@ All screens must follow the same:
 
 Customer and admin panels may have different layouts,
 but must retain the same visual identity.
+
+### Customer Page Layout
+
+The customer page is one scrolling landing page
+(layout inspired by the WDM&Co hotel template, colors from theme.py):
+
+1. Navigation bar: logo, links Home / Rooms / Destinations / My Reservation / Contact.
+2. Hero: photo of the chosen hotel with a dark gradient, rounded corners and a frosted
+   booking bar (location, check-in, check-out, guests, round search button)
+   hanging over its bottom edge. Drawn with Pillow on a canvas.
+3. Rooms: centered header, Available / All Rooms filter,
+   one card per room type (photo, price per night, free rooms left, Reserve button);
+   up to 4 columns, 4 cards on 3 columns are shown as 2 + 2.
+4. Destinations: dotted world map (img/world-map.png, drawn natively on a canvas)
+   with clickable gold pins, one pill button per hotel and the hotel's contact line.
+5. Guest stories: testimonial cards (initials avatar, stars, quote in Georgia italic).
+6. My Reservation: rounded panel with the lookup field, result cards below.
+7. Footer: about, links, contact of the chosen hotel, copyright line.
+
+Content is centered with a maximum width of 1140 px.
+
+Hotels (branches) are described in data/branches.json. Choosing a hotel
+(location menu, map pin or pill) changes the hero photo, room photos
+(assets/branches/<id>/, falling back to assets/rooms/), currency and contacts.
 
 ## 7. Images and Assets
 

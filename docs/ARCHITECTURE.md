@@ -157,6 +157,13 @@ Contains local application data when required.
 Use the existing storage format and conventions.
 Do not change the persistence mechanism without approval.
 
+Branches (hotels in different countries) live in `branches.json`
+(city, contacts, currency and exchange rate, map coordinates).
+All branches share the rooms from `rooms.json`; every reservation stores
+its `branch`, so availability is counted per branch. Prices are stored
+in USD and converted with `Branch.format_price()` only for display.
+Reservations without a branch belong to the default branch (`russia`).
+
 ### img/
 
 Contains application images and other visual assets.
