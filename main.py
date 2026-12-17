@@ -6,7 +6,7 @@ def main():
     root.title("Mini Hotel Reservation System")
     root.geometry("1280x780")
     hotel = HotelSystem(root)
-    hotel.show('welcome')
+    hotel.show('customer')
     root.mainloop()
 
 if __name__ == "__main__":
