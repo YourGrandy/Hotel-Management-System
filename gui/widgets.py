@@ -6,8 +6,8 @@ def scale_of(widget):
     """Screen scaling (for example 2.0 on a high resolution laptop)."""
     return ctk.ScalingTracker.get_widget_scaling(widget)
 
-def label(parent, text, size=14, color=theme.WHITE, serif=False, **options):
-    font = theme.heading(size) if serif else theme.body(size)
+def label(parent, text, size=14, color=theme.WHITE, serif=False, weight="normal", **options):
+    font = theme.heading(size) if serif else theme.body(size, weight)
     return ctk.CTkLabel(parent, text=text, text_color=color, font=font, **options)
 
 def entry(parent, text, width=140, height=28, **options):
@@ -56,6 +56,7 @@ class Form(ctk.CTkFrame):
 
     def values(self):
         return {key: widget.get() for key, widget in self.inputs.items()}
+    
     # Here widget is entry or combo widgets from widgets.py
     # CTkEntry.get() returns the text currently in the entry as a Python string. If it's empty returns ""
     # CTkComboBox.get() returns the text currently shown in the combo box as a python string
