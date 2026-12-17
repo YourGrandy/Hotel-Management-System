@@ -1,217 +1,362 @@
 import datetime
+import tkinter as tk
 from pathlib import Path
-from tkinter import messagebox
+from tkinter import messagebox, ttk
 import customtkinter as ctk
+from PIL import Image, ImageDraw, ImageFilter, ImageOps, ImageTk
 from tkcalendar import DateEntry
+from models.entities import DEFAULT_BRANCH_ID
 from . import theme
-from .widgets import label, entry, button
+from .widgets import label, entry, button, text, scale_of
 
-try:
-    from PIL import Image, ImageOps
-    HAS_PIL = True
-except ImportError:
-    HAS_PIL = False
+PROJECT_DIR = Path(__file__).resolve().parent.parent
+ASSETS_ROOMS_DIR = PROJECT_DIR / "assets" / "rooms"
+BRANCH_ASSETS_DIR = PROJECT_DIR / "assets" / "branches"  # <branch id>/hero.jpg and <room type>.jpg
+WORLD_MAP = PROJECT_DIR / "img" / "world-map.png"
+# the map image is an equirectangular projection cut to these latitudes (no Antarctica)
+MAP_LAT_TOP = 84.0
+MAP_LAT_BOTTOM = -58.0
 
-ASSETS_ROOMS_DIR = Path(__file__).resolve().parent.parent / "assets" / "rooms"
+# Layout sizes in logical pixels (CustomTkinter multiplies them by the screen scaling)
+MAX_CONTENT_WIDTH = 1140
+SIDE_PADDING = 32
+HERO_HEIGHT = 430
+BAR_HEIGHT = 124
+BAR_MARGIN = 48          # the booking bar is narrower than the hero, as in the reference design
+BAR_PADDING = 32
+SEARCH_BUTTON_SIZE = 56
+CARD_WIDTH = 264
+CARD_GAP = 24
+CARD_IMAGE_HEIGHT = 170
+STORY_WIDTH = 352
+
+DATE_STYLE = "Loft.DateEntry"
+STATUS_COLORS = {"active": theme.GOLD, "cancelled": theme.RED}
+
+# sample guest reviews for the testimonials section
+TESTIMONIALS = [
+    ("Anna K.", "Saint Petersburg",
+     "A quiet room right by the canal and staff who helped with everything. Booking took less than a minute."),
+    ("Lukas M.", "Berlin",
+     "Clean, modern and close to everything. I changed my dates online myself, no phone calls needed."),
+    ("Haruto S.", "Okinawa",
+     "We stayed with the whole family in a spacious room near the sea. We will definitely come back."),
+]
+
+
+def plural(count, word):
+    return f"{count} {word}" if count == 1 else f"{count} {word}s"
+
+
+def rounded_mask(size, radius, corners=(True, True, True, True)):
+    """Mask with rounded corners. It is drawn 3x bigger and scaled down, so the edges are smooth."""
+    factor = 3
+    big = Image.new("L", (size[0] * factor, size[1] * factor), 0)
+    ImageDraw.Draw(big).rounded_rectangle(
+        (0, 0, big.width - 1, big.height - 1), radius=radius * factor, fill=255, corners=corners
+    )
+    return big.resize(size, Image.Resampling.LANCZOS)
+
+
+def pixel_size(widget, size):
+    """Font size for plain tk text (canvas, ttk DateEntry). CustomTkinter multiplies its font sizes
+    by the screen scaling, tk does not; a negative size means pixels, so both end up equally big."""
+    return -round(size * scale_of(widget))
+
+
+def type_key(room):
+    """'Double' -> 'double', the file name of the room type photo."""
+    return "".join(ch for ch in str(room.name).lower() if ch.isalnum()) or f"room_{room.id}"
 
 
 class CustomerPanel(ctk.CTkFrame):
+    """One scrolling page: navigation, hero with booking bar, room types, map of hotels,
+    guest reviews, reservation lookup, footer. Prices and photos follow the chosen hotel (branch)."""
 
     def __init__(self, parent_window, hotel=None):
         super().__init__(master=parent_window, fg_color=theme.BG)
         self.parent_window = parent_window
         self.hotel = hotel
+        self.branches = hotel.load_branches()
+        self.branches_by_id = {branch.id: branch for branch in self.branches}
+        self.branch = hotel.get_branch(DEFAULT_BRANCH_ID)
+        self._show_all = False
         self._room_images_cache = {}
+        self._room_cards = []
+        self._story_cards = []
+        self._room_columns = 0
+        self._story_columns = 0
+        self._jobs = {}  # delayed redraws, one per name
+        self._hero_photo = self._load_hero_photo()
+        self._hero_image = None  # Tkinter forgets images that are not referenced
+        self._map_photo = Image.open(WORLD_MAP).convert("RGBA") if WORLD_MAP.exists() else None
+        self._map_image = None
+        self._pin_images = {}
 
         ctk.set_appearance_mode("dark")
+        self._setup_date_style()
 
-        self.create_header()
-        self.create_tabs()
-        self.create_search_tab_widgets()
-        self.create_manage_tab_widgets()
+        self.create_nav()
+        self.page = ctk.CTkScrollableFrame(
+            master=self,
+            fg_color=theme.BG,
+            corner_radius=0,
+            scrollbar_button_color=theme.FIELD,
+            scrollbar_button_hover_color=theme.MUTED
+        )
+        self.page.pack(fill="both", expand=True)
 
+        self.create_hero()
+        self.create_rooms_section()
+        self.create_map_section()
+        self.create_testimonials_section()
+        self.create_manage_section()
+        self.create_footer()
+
+        # sections whose side padding follows the window width (content is centered, max 1140 px)
+        self.sections = [
+            self.nav_inner, self.hero_section, self.rooms_section, self.map_section,
+            self.testimonials_section, self.manage_section, self.footer_inner, self.footer_bar
+        ]
+        # the scrollable area gets its real width after the window is shown; "+" keeps CTk's own handler
+        self.page.bind("<Configure>", lambda event: self._schedule("layout", 60, self._apply_layout), add="+")
+
+        self._show_branch_details()
         self.check_availability()
 
-    def _get_room_image(self, room, size=(170, 110)):
-        if not HAS_PIL:
-            return None
+    # ---------- small helpers ----------
 
-        type_key = "".join(ch for ch in str(room.name).lower() if ch.isalnum()) or f"room_{room.id}"
-        cache_key = (type_key, size)
+    def _schedule(self, name, delay, function):
+        """Run function after a short pause; <Configure> fires many times while the window is resized."""
+        if self._jobs.get(name):
+            self.after_cancel(self._jobs[name])
+
+        def run():
+            self._jobs[name] = None
+            if self.winfo_exists():  # the page may be closed before a delayed call runs
+                function()
+
+        self._jobs[name] = self.after(delay, run)
+
+    def _section_header(self, parent, caption, title, subtitle=""):
+        label(parent, text=caption, size=theme.TEXT_SMALL, color=theme.GOLD, serif=True).pack()
+        label(parent, text=title, size=theme.TEXT_SECTION, serif=True).pack(pady=(6, 0))
+        subtitle_label = label(parent, text=subtitle, size=theme.TEXT_LEAD, color=theme.MUTED)
+        subtitle_label.pack(pady=(8, 0))
+        return subtitle_label
+
+    def _link(self, parent, link_text, command, size=theme.TEXT_LEAD):
+        link = label(parent, text=link_text, size=size, color=theme.MUTED, cursor="hand2")
+        link.bind("<Enter>", lambda event: link.configure(text_color=theme.GOLD))
+        link.bind("<Leave>", lambda event: link.configure(text_color=theme.MUTED))
+        link.bind("<Button-1>", lambda event: command())
+        return link
+
+    def _set_selected(self, button_widget, selected):
+        """Gold fill for the selected pill button, gold outline for the others."""
+        if selected:
+            button_widget.configure(fg_color=theme.GOLD, hover_color=theme.GOLD_HOVER, text_color=theme.BG)
+        else:
+            button_widget.configure(fg_color="transparent", hover_color=theme.FIELD, text_color=theme.WHITE)
+
+    def _pill(self, parent, pill_text, command, width=130):
+        return button(parent, text=pill_text, width=width, height=38, corner_radius=19, size=theme.TEXT_BODY,
+                      border_width=1, border_color=theme.GOLD, command=command)
+
+    def scroll_to(self, section):
+        self.page.update_idletasks()
+        total_height = self.page.winfo_height()
+        if total_height > 0:
+            # _parent_canvas is the canvas CTkScrollableFrame scrolls; it has no public scroll method
+            self.page._parent_canvas.yview_moveto(section.winfo_y() / total_height)
+
+    # ---------- styles and images ----------
+
+    def _setup_date_style(self):
+        style = ttk.Style(self)
+        # the default Windows theme ignores field colors; the admin Table uses "clam" as well
+        style.theme_use("clam")
+        style.configure(
+            DATE_STYLE,
+            fieldbackground=theme.FIELD,
+            foreground=theme.WHITE,
+            background=theme.GOLD,
+            arrowcolor=theme.BG,
+            bordercolor=theme.FIELD,
+            lightcolor=theme.FIELD,
+            darkcolor=theme.FIELD,
+            insertcolor=theme.WHITE,
+            selectbackground=theme.GOLD,
+            selectforeground=theme.BG,
+            arrowsize=int(14 * scale_of(self)),
+            padding=(10, 2)
+        )
+        style.map(
+            DATE_STYLE,
+            fieldbackground=[("readonly", theme.FIELD)],
+            background=[("pressed", theme.GOLD_HOVER), ("active", theme.GOLD_HOVER)],
+            bordercolor=[("focus", theme.GOLD)],
+            lightcolor=[("focus", theme.FIELD)],
+            darkcolor=[("focus", theme.FIELD)]
+        )
+
+    def _date_entry(self, master, mindate, initial_date, width=16):
+        picker = DateEntry(
+            master=master,
+            style=DATE_STYLE,
+            width=width,
+            background=theme.GOLD,
+            foreground=theme.BG,
+            normalbackground=theme.WHITE,
+            normalforeground=theme.BG,
+            weekendbackground=theme.WHITE,
+            weekendforeground=theme.BG,
+            selectbackground=theme.GOLD,
+            selectforeground=theme.BG,
+            disableddaybackground=theme.PANEL,
+            disableddayforeground=theme.MUTED,
+            borderwidth=0,
+            date_pattern="yyyy-mm-dd",
+            mindate=mindate,
+            font=theme.body(pixel_size(self, theme.TEXT_BODY))
+        )
+        picker.set_date(initial_date)
+        return picker
+
+    def _branch_photo_path(self, name, fallback_dir=None):
+        """Photo of the chosen hotel, or the shared one when this hotel has none (e.g. Sarajevo rooms)."""
+        folders = [BRANCH_ASSETS_DIR / self.branch.id] + ([fallback_dir] if fallback_dir else [])
+        for folder in folders:
+            for ext in (".jpg", ".jpeg", ".png", ".webp"):
+                candidate = folder / f"{name}{ext}"
+                if candidate.exists():
+                    return candidate
+        return None
+
+    def _load_hero_photo(self):
+        path = self._branch_photo_path("hero") or (theme.WELCOME_BG if theme.WELCOME_BG.exists() else None)
+        return Image.open(path).convert("RGB") if path else None
+
+    def _get_room_image(self, room, size):
+        path = self._branch_photo_path(type_key(room), fallback_dir=ASSETS_ROOMS_DIR)
+        if path is None:
+            return None
+        cache_key = (path, size)
         if cache_key in self._room_images_cache:
             return self._room_images_cache[cache_key]
 
-        local_path = None
-        for ext in (".jpg", ".jpeg", ".png", ".webp"):
-            candidate = ASSETS_ROOMS_DIR / f"{type_key}{ext}"
-            if candidate.exists():
-                local_path = candidate
-                break
-
-        if local_path is None:
-            return None
-
         try:
-            resample = getattr(Image, "Resampling", Image).LANCZOS
-            with Image.open(local_path) as img:
-                fitted = ImageOps.fit(img.convert("RGB"), size, method=resample)
-            ctk_img = ctk.CTkImage(light_image=fitted, dark_image=fitted, size=size)
+            # prepared at 2x size so the photo stays sharp on high resolution screens
+            big_size = (size[0] * 2, size[1] * 2)
+            with Image.open(path) as img:
+                fitted = ImageOps.fit(img.convert("RGB"), big_size, method=Image.Resampling.LANCZOS)
+            # only the top corners are rounded: the photo sits at the top of the card.
+            # Corners are filled with the card color instead of transparency: Tk converts
+            # transparent (RGBA) images very slowly.
+            card = Image.new("RGB", big_size, theme.PANEL)
+            card.paste(fitted, (0, 0), rounded_mask(big_size, 32, corners=(True, True, False, False)))
+            ctk_img = ctk.CTkImage(light_image=card, dark_image=card, size=size)
             self._room_images_cache[cache_key] = ctk_img
             return ctk_img
         except Exception:
             return None
 
-    def create_header(self):
-        self.header_frame = ctk.CTkFrame(master=self, fg_color="transparent")
-        self.header_frame.pack(fill="x", padx=35, pady=(20, 10))
+    def _circle_image(self, master, size, color, icon=False, halo=False):
+        """Smooth gold circle for canvas items: the search button, map pins.
+        A CTkButton cannot be this round: it keeps padding equal to its corner radius."""
+        big = size * 4  # drawn big and scaled down, so the edge is smooth
+        picture = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(picture)
+        if halo:  # selected map pin: transparent ring around a small dot
+            draw.ellipse((0, 0, big - 1, big - 1), fill=color + "55")
+            draw.ellipse((0.3 * big, 0.3 * big, 0.7 * big, 0.7 * big), fill=color, outline=theme.BG, width=big // 16)
+        else:
+            draw.ellipse((0, 0, big - 1, big - 1), fill=color, outline=theme.BG if not icon else None,
+                         width=0 if icon else big // 8)
+        if icon:  # magnifier
+            draw.ellipse((0.32 * big, 0.32 * big, 0.56 * big, 0.56 * big), outline=theme.BG, width=int(0.045 * big))
+            draw.line((0.53 * big, 0.53 * big, 0.68 * big, 0.68 * big), fill=theme.BG, width=int(0.06 * big))
+        return ImageTk.PhotoImage(picture.resize((size, size), Image.Resampling.LANCZOS), master=master)
 
-        self.back_button = button(
-            self.header_frame,
-            text="←  Return",
-            width=120,
-            height=38,
-            corner_radius=19,
-            kind="ghost",
-            border_width=1,
-            border_color=theme.FIELD,
-            command=self.go_back_to_welcome
+    # ---------- navigation ----------
+
+    def create_nav(self):
+        nav = ctk.CTkFrame(master=self, fg_color=theme.BG, corner_radius=0)
+        nav.pack(fill="x")
+
+        self.nav_inner = ctk.CTkFrame(master=nav, fg_color="transparent")
+        self.nav_inner.pack(fill="x", padx=SIDE_PADDING, pady=(18, 14))
+
+        label(self.nav_inner, text="LoftHouse", size=24, color=theme.GOLD, serif=True).pack(side="left")
+        label(self.nav_inner, text="BOUTIQUE HOTELS", size=theme.TEXT_SMALL, color=theme.MUTED).pack(
+            side="left", padx=12, pady=(6, 0))
+
+        links = [
+            ("Contact", lambda: self.scroll_to(self.footer)),
+            ("My Reservation", lambda: self.scroll_to(self.manage_section)),
+            ("Destinations", lambda: self.scroll_to(self.map_section)),
+            ("Rooms", lambda: self.scroll_to(self.rooms_section)),
+            ("Home", self.go_back_to_welcome),
+        ]
+        for link_text, command in links:  # packed from the right, so the list is reversed
+            self._link(self.nav_inner, link_text, command).pack(side="right", padx=(28, 0))
+
+    # ---------- hotel (branch) choice ----------
+
+    def set_branch(self, branch_id):
+        """Switch the whole page to another hotel: photos, currency, free rooms, contacts."""
+        self.branch = self.branches_by_id.get(branch_id, self.branch)
+        self._hero_photo = self._load_hero_photo()
+        self._show_branch_details()
+        self._schedule("hero", 10, self._draw_hero)
+        self._schedule("map", 10, self._draw_map)
+        if self._show_all:
+            self.show_all_rooms()
+        else:
+            self.check_availability()
+
+    def _on_location_selected(self, city):
+        for branch in self.branches:
+            if branch.city == city:
+                self.set_branch(branch.id)
+                return
+
+    def _show_branch_details(self):
+        """Texts that name the chosen hotel outside the canvases."""
+        branch = self.branch
+        self.location_menu.set(branch.city)
+        for branch_id, chip in self.branch_chips.items():
+            self._set_selected(chip, branch_id == branch.id)
+        self.map_details.configure(
+            text=f"{branch.city}, {branch.country}   ·   {branch.address}   ·   {branch.phone}   ·   "
+                 f"prices in {branch.currency}"
         )
-        self.back_button.pack(side="left")
+        self.view_rooms_button.configure(text=f"View Rooms in {branch.city}")
+        self.footer_address.configure(text=f"⌖  {branch.address}")
+        self.footer_phone.configure(text=f"☎  {branch.phone}")
 
-        self.title_label = label(
-            self.header_frame,
-            text="L O F T H O U S E   |   R O O M S  &  R E S E R V A T I O N S",
-            size=20,
-            color=theme.GOLD,
-            serif=True
+    # ---------- hero with the booking bar ----------
+
+    def create_hero(self):
+        self.hero_section = ctk.CTkFrame(master=self.page, fg_color="transparent")
+        self.hero_section.pack(fill="x", padx=SIDE_PADDING, pady=(4, 0))
+
+        scale = scale_of(self)
+        # extra height below the photo: the booking bar hangs over the bottom edge, plus room for its shadow
+        self.hero = tk.Canvas(
+            self.hero_section,
+            background=theme.BG,
+            highlightthickness=0,
+            height=int((HERO_HEIGHT + BAR_HEIGHT / 2 + 48) * scale)
         )
-        self.title_label.pack(side="left", padx=25)
-
-    def create_tabs(self):
-        self.tab_view = ctk.CTkTabview(
-            master=self,
-            corner_radius=20,
-            fg_color=theme.BG,
-            border_width=1,
-            border_color=theme.FIELD,
-            segmented_button_fg_color=theme.PANEL,
-            segmented_button_selected_color=theme.GOLD,
-            segmented_button_selected_hover_color=theme.GOLD_HOVER,
-            segmented_button_unselected_color=theme.PANEL,
-            segmented_button_unselected_hover_color=theme.FIELD,
-            text_color=theme.WHITE
-        )
-        self.tab_view.pack(fill="both", expand=True, padx=35, pady=(5, 25))
-
-        self.tab_view._segmented_button.configure(
-            font=theme.heading(12),
-            height=40,
-            corner_radius=16
-        )
-        self.tab_view.configure(text_color_disabled=theme.MUTED)
-
-        self.search_rooms_tab = self.tab_view.add("01  |  Discover & Reserve")
-        self.manage_reservation_tab = self.tab_view.add("02  |  My Reservation")
-
-    def create_search_tab_widgets(self):
-        booking_bar = ctk.CTkFrame(
-            master=self.search_rooms_tab,
-            fg_color=theme.PANEL,
-            corner_radius=20,
-            border_width=1,
-            border_color=theme.FIELD
-        )
-        booking_bar.pack(fill="x", padx=20, pady=(18, 15))
+        self.hero.pack(fill="x")
+        self.hero.bind("<Configure>", lambda event: self._schedule("hero", 30, self._draw_hero))
 
         today = datetime.date.today()
         tomorrow = today + datetime.timedelta(days=1)
-
-        checkin_box = ctk.CTkFrame(master=booking_bar, fg_color="transparent")
-        checkin_box.pack(side="left", padx=(25, 15), pady=16)
-
-        label(
-            checkin_box,
-            text="CHECK-IN DATE",
-            size=10,
-            color=theme.GOLD,
-            serif=True
-        ).pack(anchor="w")
-
-        self.checkin_entry = DateEntry(
-            master=checkin_box,
-            width=15,
-            background=theme.GOLD,
-            foreground=theme.BG,
-            normalbackground=theme.WHITE,
-            normalforeground=theme.BG,
-            weekendbackground=theme.WHITE,
-            weekendforeground=theme.BG,
-            selectbackground=theme.GOLD,
-            selectforeground=theme.BG,
-            disableddaybackground=theme.PANEL,
-            disableddayforeground=theme.MUTED,
-            borderwidth=0,
-            date_pattern="yyyy-mm-dd",
-            mindate=today,
-            font=theme.body(11)
-        )
-        self.checkin_entry.set_date(today)
-        self.checkin_entry.pack(pady=(5, 0), ipady=4)
-        self.checkin_entry.bind("<<DateEntrySelected>>", self.on_checkin_selected)
-
-        checkout_box = ctk.CTkFrame(master=booking_bar, fg_color="transparent")
-        checkout_box.pack(side="left", padx=15, pady=16)
-
-        label(
-            checkout_box,
-            text="CHECK-OUT DATE",
-            size=10,
-            color=theme.GOLD,
-            serif=True
-        ).pack(anchor="w")
-
-        self.checkout_entry = DateEntry(
-            master=checkout_box,
-            width=15,
-            background=theme.GOLD,
-            foreground=theme.BG,
-            normalbackground=theme.WHITE,
-            normalforeground=theme.BG,
-            weekendbackground=theme.WHITE,
-            weekendforeground=theme.BG,
-            selectbackground=theme.GOLD,
-            selectforeground=theme.BG,
-            disableddaybackground=theme.PANEL,
-            disableddayforeground=theme.MUTED,
-            borderwidth=0,
-            date_pattern="yyyy-mm-dd",
-            mindate=tomorrow,
-            font=theme.body(11)
-        )
-        self.checkout_entry.set_date(tomorrow)
-        self.checkout_entry.pack(pady=(5, 0), ipady=4)
-
-        guests_box = ctk.CTkFrame(master=booking_bar, fg_color="transparent")
-        guests_box.pack(side="left", padx=15, pady=16)
-
-        label(
-            guests_box,
-            text="GUESTS",
-            size=10,
-            color=theme.GOLD,
-            serif=True
-        ).pack(anchor="w")
-
-        rooms = self.hotel.load_rooms()
-        max_capacity = max((r.capacity for r in rooms), default=4)
-        guest_options = [str(i) for i in range(1, max(1, max_capacity) + 1)]
-
-        self.guests_menu = ctk.CTkOptionMenu(
-            master=guests_box,
-            values=guest_options,
-            width=95,
-            height=34,
-            corner_radius=14,
+        menu_options = dict(
+            height=42,  # must be set here: CTkOptionMenu sizes its text area from the initial height
+            corner_radius=10,
             fg_color=theme.FIELD,
             button_color=theme.GOLD,
             button_hover_color=theme.GOLD_HOVER,
@@ -219,193 +364,437 @@ class CustomerPanel(ctk.CTkFrame):
             dropdown_fg_color=theme.PANEL,
             dropdown_hover_color=theme.FIELD,
             dropdown_text_color=theme.WHITE,
-            font=theme.body(13, "bold")
+            font=theme.body(theme.TEXT_BODY),
+            dropdown_font=theme.body(theme.TEXT_BODY)
         )
+
+        # the bar's widgets live on the canvas and are positioned in _draw_hero
+        self.location_menu = ctk.CTkOptionMenu(
+            master=self.hero,
+            values=[branch.city for branch in self.branches],
+            command=self._on_location_selected,
+            **menu_options
+        )
+        self.checkin_entry = self._date_entry(self.hero, today, today)
+        self.checkin_entry.bind("<<DateEntrySelected>>", self.on_checkin_selected)
+        self.checkout_entry = self._date_entry(self.hero, tomorrow, tomorrow)
+
+        rooms = self.hotel.load_rooms()
+        max_capacity = max((r.capacity for r in rooms), default=4)
+        guest_options = [str(i) for i in range(1, max(1, max_capacity) + 1)]
+        self.guests_menu = ctk.CTkOptionMenu(master=self.hero, values=guest_options, **menu_options)
         self.guests_menu.set("2" if "2" in guest_options else guest_options[0])
-        self.guests_menu.pack(pady=(5, 0))
 
-        buttons_box = ctk.CTkFrame(master=booking_bar, fg_color="transparent")
-        buttons_box.pack(side="right", padx=25, pady=16)
+        # the round search button is drawn on the canvas, see _draw_hero
+        self._search_images = {}
+        self.hero.tag_bind("search", "<Enter>", lambda event: self._hover_search(True))
+        self.hero.tag_bind("search", "<Leave>", lambda event: self._hover_search(False))
+        self.hero.tag_bind("search", "<Button-1>", lambda event: self._on_search_clicked())
 
-        search_button = button(
-            buttons_box,
-            text="Check Availability",
-            width=175,
-            height=42,
-            corner_radius=21,
-            kind="gold",
-            command=self.check_availability
+    def _hero_background(self, width, height, bar_box):
+        """Photo with a dark gradient and rounded corners, and a frosted glass booking bar."""
+        scale = scale_of(self)
+        hero_height = int(HERO_HEIGHT * scale)
+        picture = Image.new("RGB", (width, height), theme.BG)
+
+        if self._hero_photo:
+            photo = ImageOps.fit(self._hero_photo, (width, hero_height))
+            # the same idea as the reference's linear-gradient: dark on the left for the text, clear on the right
+            gradient = Image.linear_gradient("L").rotate(90).resize((width, hero_height))
+            gradient = gradient.point(lambda value: int(235 - value * 0.8))
+            photo = Image.composite(Image.new("RGB", photo.size, theme.BG), photo, gradient)
+        else:
+            photo = Image.new("RGB", (width, hero_height), theme.PANEL)
+        picture.paste(photo, (0, 0), rounded_mask(photo.size, int(32 * scale)))
+
+        # soft shadow under the bar
+        shadow = Image.new("L", (width, height), 0)
+        x0, y0, x1, y1 = bar_box
+        offset = int(10 * scale)
+        ImageDraw.Draw(shadow).rounded_rectangle((x0, y0 + offset, x1, y1 + offset), radius=int(24 * scale), fill=150)
+        shadow = shadow.filter(ImageFilter.GaussianBlur(int(16 * scale)))
+        picture = Image.composite(Image.new("RGB", picture.size, "#000000"), picture, shadow)
+
+        # frosted glass: blurred background mixed with the panel color
+        glass = picture.crop(bar_box).filter(ImageFilter.GaussianBlur(int(14 * scale)))
+        glass = Image.blend(glass, Image.new("RGB", glass.size, theme.PANEL), 0.82)
+        picture.paste(glass, (x0, y0), rounded_mask(glass.size, int(24 * scale)))
+        ImageDraw.Draw(picture).rounded_rectangle(
+            bar_box, radius=int(24 * scale), outline=theme.FIELD, width=max(1, int(scale))
         )
-        search_button.pack(side="left", padx=(0, 10))
+        return picture
 
-        show_all_button = button(
-            buttons_box,
-            text="All Rooms",
-            width=115,
-            height=42,
-            corner_radius=21,
-            kind="ghost",
-            border_width=1,
-            border_color=theme.GOLD,
-            command=self.show_all_rooms
-        )
-        show_all_button.pack(side="left")
+    def _draw_hero(self):
+        canvas = self.hero
+        width, height = canvas.winfo_width(), canvas.winfo_height()
+        if width < 200:
+            return
+        scale = scale_of(self)
+        branch = self.branch
 
-        self.rooms_list_frame = ctk.CTkScrollableFrame(
-            master=self.search_rooms_tab,
-            fg_color=theme.PANEL,
-            corner_radius=20,
-            border_width=1,
-            border_color=theme.FIELD
-        )
-        self.rooms_list_frame.pack(fill="both", expand=True, padx=20, pady=(0, 15))
+        bar_x0 = int(BAR_MARGIN * scale)
+        bar_x1 = width - bar_x0
+        bar_y0 = int((HERO_HEIGHT - BAR_HEIGHT / 2) * scale)
+        bar_y1 = bar_y0 + int(BAR_HEIGHT * scale)
+
+        background = self._hero_background(width, height, (bar_x0, bar_y0, bar_x1, bar_y1))
+        # rounded widgets paint their corners with bg_color; take it from the glass so no square edges show
+        glass_color = "#%02x%02x%02x" % background.getpixel(((bar_x0 + bar_x1) // 2, bar_y1 - int(20 * scale)))
+        self.location_menu.configure(bg_color=glass_color)
+        self.guests_menu.configure(bg_color=glass_color)
+
+        self._hero_image = ImageTk.PhotoImage(background, master=canvas)
+        canvas.delete("all")
+        canvas.create_image(0, 0, image=self._hero_image, anchor="nw")
+
+        left = 56 * scale
+        text(canvas, left, 64 * scale, f"LOFTHOUSE   ·   {branch.country.upper()}", pixel_size(self, theme.TEXT_SMALL),
+             color=theme.GOLD, anchor="w", weight="bold")
+        heading = text(canvas, left, 84 * scale, f"Enjoy Your Stay in\nthe Heart of {branch.city}",
+                       pixel_size(self, theme.TEXT_HERO), serif=True, anchor="nw")
+        heading_bottom = canvas.bbox(heading)[3]
+        text(canvas, left, heading_bottom + 14 * scale,
+             f"Choose your dates, find a free room and book it in a minute. Prices in {branch.currency}.",
+             pixel_size(self, theme.TEXT_LEAD), color=theme.MUTED, anchor="nw")
+
+        # booking bar: four fields and a round search button
+        padding = BAR_PADDING * scale
+        button_size = int(SEARCH_BUTTON_SIZE * scale)
+        self._search_images = {
+            "normal": self._circle_image(canvas, button_size, theme.GOLD, icon=True),
+            "hover": self._circle_image(canvas, button_size, theme.GOLD_HOVER, icon=True),
+        }
+        canvas.create_image(bar_x1 - padding, (bar_y0 + bar_y1) / 2, image=self._search_images["normal"],
+                            anchor="e", tags="search")
+
+        fields = [
+            ("LOCATION", self.location_menu, branch.country),
+            ("CHECK-IN", self.checkin_entry, "When you arrive"),
+            ("CHECK-OUT", self.checkout_entry, "When you leave"),
+            ("GUESTS", self.guests_menu, "People in one room"),
+        ]
+        group_width = (bar_x1 - bar_x0 - 2 * padding - button_size - 24 * scale) / len(fields)
+        for index, (caption, widget, hint) in enumerate(fields):
+            x = bar_x0 + padding + index * group_width
+            field_width = group_width - 24 * scale
+            text(canvas, x, bar_y0 + 26 * scale, caption, pixel_size(self, theme.TEXT_SMALL),
+                 color=theme.GOLD, serif=True, anchor="w")
+            if isinstance(widget, ctk.CTkBaseClass):
+                # CustomTkinter widgets draw themselves for their own size (logical pixels)
+                widget.configure(width=field_width / scale)
+                canvas.create_window(x, bar_y0 + 44 * scale, window=widget, anchor="nw")
+            else:
+                canvas.create_window(x, bar_y0 + 44 * scale, window=widget, anchor="nw",
+                                     width=field_width, height=42 * scale)
+            text(canvas, x, bar_y0 + 103 * scale, hint, pixel_size(self, theme.TEXT_SMALL),
+                 color=theme.MUTED, anchor="w")
+
+    def _hover_search(self, hovered):
+        self.hero.itemconfigure("search", image=self._search_images["hover" if hovered else "normal"])
+        self.hero.configure(cursor="hand2" if hovered else "")
+
+    def _on_search_clicked(self):
+        if self.check_availability():
+            self.scroll_to(self.rooms_section)
+
+    def on_checkin_selected(self, event):
+        selected_checkin = self.checkin_entry.get_date()
+        min_checkout = selected_checkin + datetime.timedelta(days=1)
+
+        self.checkout_entry.configure(mindate=min_checkout)
+
+        if self.checkout_entry.get_date() < min_checkout:
+            self.checkout_entry.set_date(min_checkout)
+
+    # ---------- rooms: one card per room type ----------
+
+    def create_rooms_section(self):
+        self.rooms_section = ctk.CTkFrame(master=self.page, fg_color="transparent")
+        self.rooms_section.pack(fill="x", padx=SIDE_PADDING, pady=(56, 0))
+
+        self.rooms_summary = self._section_header(self.rooms_section, "STAY WITH US", "Our Rooms")
+
+        filters = ctk.CTkFrame(master=self.rooms_section, fg_color="transparent")
+        filters.pack(pady=(20, 0))
+        self.available_button = self._pill(filters, "Available", self.check_availability)
+        self.available_button.pack(side="left", padx=(0, 10))
+        self.all_rooms_button = self._pill(filters, "All Rooms", self.show_all_rooms)
+        self.all_rooms_button.pack(side="left")
+
+        self.rooms_grid = ctk.CTkFrame(master=self.rooms_section, fg_color="transparent")
+        self.rooms_grid.pack(pady=(24, 0))
+
+    def _set_filter_mode(self, show_all):
+        self._show_all = show_all
+        self._set_selected(self.all_rooms_button, show_all)
+        self._set_selected(self.available_button, not show_all)
 
     def _get_selected_guests(self) -> int:
         return int(self.guests_menu.get())
 
-    def check_availability(self):
-        guests = self._get_selected_guests()
+    def _get_dates(self):
+        """Returns (checkin, checkout) or None after warning the user about wrong dates."""
         checkin = self.checkin_entry.get_date()
         checkout = self.checkout_entry.get_date()
-
         if checkout <= checkin:
             messagebox.showwarning("Invalid Dates", "Check-out date must be after check-in date.")
-            return
+            return None
+        return checkin, checkout
 
-        rooms_status = [
-            (room, available)
-            for room, available in self.hotel.get_rooms_with_availability(checkin, checkout)
-            if room.capacity >= guests and available
+    def _dates_text(self, checkin, checkout):
+        nights = max(1, (checkout - checkin).days)
+        return f"{checkin:%d %b} – {checkout:%d %b %Y}  ·  {plural(nights, 'night')}"
+
+    def check_availability(self):
+        dates = self._get_dates()
+        if dates is None:
+            return False
+        checkin, checkout = dates
+        guests = self._get_selected_guests()
+
+        room_types = [
+            (room, free_count)
+            for room, free_count in self.hotel.get_room_types_with_availability(checkin, checkout, self.branch.id)
+            if room.capacity >= guests and free_count > 0
         ]
-        self._render_room_cards(rooms_status, checkin, checkout)
+        self._set_filter_mode(show_all=False)
+        self.rooms_summary.configure(
+            text=f"{plural(len(room_types), 'room type')} free for {plural(guests, 'guest')} in {self.branch.city}"
+                 f"  ·  {self._dates_text(checkin, checkout)}"
+        )
+        self._render_room_cards(room_types, checkin, checkout)
+        return True
 
     def show_all_rooms(self):
-        checkin = self.checkin_entry.get_date()
-        checkout = self.checkout_entry.get_date()
-        if checkout <= checkin:
-            messagebox.showwarning("Invalid Dates", "Check-out date must be after check-in date.")
+        dates = self._get_dates()
+        if dates is None:
             return
+        checkin, checkout = dates
 
-        rooms_status = self.hotel.get_rooms_with_availability(checkin, checkout)
-        self._render_room_cards(rooms_status, checkin, checkout)
+        room_types = self.hotel.get_room_types_with_availability(checkin, checkout, self.branch.id)
+        self._set_filter_mode(show_all=True)
+        free_count = sum(count for _, count in room_types)
+        self.rooms_summary.configure(
+            text=f"All room types in {self.branch.city}, {plural(free_count, 'room')} free"
+                 f"  ·  {self._dates_text(checkin, checkout)}"
+        )
+        self._render_room_cards(room_types, checkin, checkout)
 
-    def _render_room_cards(self, rooms_status, checkin, checkout):
-        for widget in self.rooms_list_frame.winfo_children():
+    def _render_room_cards(self, room_types, checkin, checkout):
+        for widget in self.rooms_grid.winfo_children():
             widget.destroy()
+        self._room_cards = []
 
-        if not rooms_status:
+        if not room_types:
             label(
-                self.rooms_list_frame,
+                self.rooms_grid,
                 text="No rooms match your criteria for the selected dates.",
-                size=14,
+                size=theme.TEXT_LEAD,
                 color=theme.MUTED,
                 serif=True
-            ).pack(pady=80)
+            ).grid(row=0, column=0, pady=60)
             return
 
         nights = max(1, (checkout - checkin).days)
+        for room, free_count in room_types:
+            self._room_cards.append(self._create_room_card(room, free_count, checkin, checkout, nights))
+        self._grid_cards(self._room_cards, self._room_columns or 4)
 
-        for room, available in rooms_status:
-            card = ctk.CTkFrame(
-                master=self.rooms_list_frame,
-                fg_color=theme.BG,
-                corner_radius=16,
+    def _grid_cards(self, cards, columns):
+        # 4 cards look better as 2 + 2 than as 3 + 1
+        if columns > 2 and len(cards) % columns == 1:
+            columns -= 1
+        for index, card in enumerate(cards):
+            card.grid(row=index // columns, column=index % columns,
+                      padx=CARD_GAP / 2, pady=CARD_GAP / 2, sticky="nsew")
+
+    def _create_room_card(self, room, free_count, checkin, checkout, nights):
+        available = free_count > 0
+        card = ctk.CTkFrame(
+            master=self.rooms_grid,
+            fg_color=theme.PANEL,
+            corner_radius=18,
+            border_width=1,
+            border_color=theme.GOLD if available else theme.FIELD
+        )
+
+        image_size = (CARD_WIDTH - 4, CARD_IMAGE_HEIGHT)
+        room_img = self._get_room_image(room, image_size)
+        if room_img is not None:
+            ctk.CTkLabel(master=card, text="", image=room_img).pack(padx=2, pady=(2, 0))
+        else:
+            # keeps every card the same width even without a photo
+            ctk.CTkFrame(master=card, width=image_size[0], height=image_size[1],
+                         fg_color=theme.FIELD, corner_radius=16).pack(padx=2, pady=(2, 0))
+
+        content = ctk.CTkFrame(master=card, fg_color="transparent")
+        content.pack(fill="both", expand=True, padx=18, pady=(14, 18))
+
+        # packed first at the bottom, so price and button line up in cards of different heights
+        bottom_row = ctk.CTkFrame(master=content, fg_color="transparent")
+        bottom_row.pack(side="bottom", fill="x", pady=(14, 0))
+
+        total_box = ctk.CTkFrame(master=bottom_row, fg_color="transparent")
+        total_box.pack(side="left")
+        label(total_box, text=f"Total, {plural(nights, 'night')}", size=theme.TEXT_SMALL,
+              color=theme.MUTED).pack(anchor="w")
+        label(total_box, text=self.branch.format_price(room.price * nights), size=theme.TEXT_LEAD,
+              color=theme.GOLD, weight="bold").pack(anchor="w")
+
+        if available:
+            button(
+                bottom_row,
+                text="Reserve",
+                width=104,
+                height=38,
+                corner_radius=19,
+                size=theme.TEXT_BODY,
+                kind="gold",
+                command=lambda: self._open_booking_dialog(room, checkin, checkout)
+            ).pack(side="right")
+        else:
+            sold_out = button(
+                bottom_row,
+                text="Sold Out",
+                width=104,
+                height=38,
+                corner_radius=19,
+                size=theme.TEXT_BODY,
+                kind="ghost",
                 border_width=1,
-                border_color=theme.GOLD if available else theme.FIELD
+                border_color=theme.RED,
+                command=lambda: None
             )
-            card.pack(fill="x", padx=15, pady=8)
+            sold_out.configure(state="disabled", text_color_disabled=theme.RED)
+            sold_out.pack(side="right")
 
-            room_img = self._get_room_image(room, size=(170, 110))
-            if room_img is not None:
-                img_frame = ctk.CTkFrame(
-                    master=card,
-                    fg_color=theme.PANEL,
-                    corner_radius=12,
-                    border_width=1,
-                    border_color=theme.GOLD if available else theme.FIELD
-                )
-                img_frame.pack(side="left", padx=(16, 0), pady=14)
+        label(content, text=room.name, size=theme.TEXT_TITLE, serif=True).pack(anchor="w")
+        price_row = ctk.CTkFrame(master=content, fg_color="transparent")
+        price_row.pack(anchor="w", pady=(4, 0))
+        label(price_row, text=self.branch.format_price(room.price), size=theme.TEXT_LEAD,
+              color=theme.GOLD, weight="bold").pack(side="left")
+        label(price_row, text=" / night", size=theme.TEXT_SMALL, color=theme.MUTED).pack(side="left", pady=(3, 0))
 
-                img_lbl = ctk.CTkLabel(master=img_frame, text="", image=room_img)
-                img_lbl.pack(padx=3, pady=3)
+        availability = f"{free_count} left" if available else "fully booked"
+        label(
+            content,
+            text=f"Up to {plural(room.capacity, 'guest')}   ·   {availability}",
+            size=theme.TEXT_SMALL,
+            color=theme.MUTED
+        ).pack(anchor="w", pady=(6, 0))
 
-            left_col = ctk.CTkFrame(master=card, fg_color="transparent")
-            left_col.pack(side="left", fill="both", expand=True, padx=18, pady=15)
+        label(
+            content,
+            text=room.description,
+            size=theme.TEXT_BODY,
+            wraplength=CARD_WIDTH - 40,
+            justify="left"
+        ).pack(anchor="w", pady=(10, 0))
+        return card
 
-            title_row = ctk.CTkFrame(master=left_col, fg_color="transparent")
-            title_row.pack(anchor="w")
+    # ---------- map of hotels ----------
 
-            label(
-                title_row,
-                text=f"Room #{room.id}  —  {room.name}",
-                size=16,
-                color=theme.GOLD,
-                serif=True
-            ).pack(side="left")
+    def create_map_section(self):
+        self.map_section = ctk.CTkFrame(master=self.page, fg_color="transparent")
+        self.map_section.pack(fill="x", padx=SIDE_PADDING, pady=(88, 0))
 
-            label(
-                title_row,
-                text=f"   •   Max {room.capacity} {'Guest' if room.capacity == 1 else 'Guests'}",
-                size=12,
-                color=theme.MUTED
-            ).pack(side="left")
+        self._section_header(
+            self.map_section, "OUR DESTINATIONS", "LoftHouse Around the World",
+            "Choose a hotel on the map: photos, prices and free rooms follow your choice."
+        )
 
-            desc_lbl = label(
-                left_col,
-                text=room.description,
-                size=12,
-                color=theme.WHITE
-            )
-            desc_lbl.configure(wraplength=420, justify="left")
-            desc_lbl.pack(anchor="w", fill="x", pady=(6, 0))
-            left_col.bind(
-                "<Configure>",
-                lambda event, lbl=desc_lbl: lbl.configure(wraplength=max(200, event.width - 25))
-            )
+        panel = ctk.CTkFrame(master=self.map_section, fg_color=theme.PANEL, corner_radius=28,
+                             border_width=1, border_color=theme.FIELD)
+        panel.pack(fill="x", pady=(28, 0))
 
-            right_col = ctk.CTkFrame(master=card, fg_color="transparent")
-            right_col.pack(side="right", padx=20, pady=15)
+        self.map_canvas = tk.Canvas(panel, background=theme.PANEL, highlightthickness=0, height=300)
+        self.map_canvas.pack(fill="x", padx=28, pady=(28, 12))
+        self.map_canvas.bind("<Configure>", lambda event: self._schedule("map", 40, self._draw_map))
 
-            total_price = room.price * nights
-            label(
-                right_col,
-                text=f"${room.price:.2f} / night",
-                size=15,
-                color=theme.WHITE,
-                serif=True
-            ).pack(anchor="e")
+        chips = ctk.CTkFrame(master=panel, fg_color="transparent")
+        chips.pack(pady=(4, 0))
+        self.branch_chips = {}
+        for branch in self.branches:
+            chip = self._pill(chips, branch.city, lambda branch_id=branch.id: self.set_branch(branch_id), width=150)
+            chip.pack(side="left", padx=6)
+            self.branch_chips[branch.id] = chip
 
-            label(
-                right_col,
-                text=f"Total ({nights} {'night' if nights == 1 else 'nights'}): ${total_price:.2f}",
-                size=12,
-                color=theme.GOLD
-            ).pack(anchor="e", pady=(2, 8))
+        self.map_details = label(panel, text="", size=theme.TEXT_BODY, color=theme.MUTED)
+        self.map_details.pack(pady=(16, 0))
+        self.view_rooms_button = button(
+            panel, text="", width=230, height=42, corner_radius=21, size=theme.TEXT_BODY, kind="gold",
+            command=lambda: self.scroll_to(self.rooms_section)
+        )
+        self.view_rooms_button.pack(pady=(16, 28))
 
-            if available:
-                button(
-                    right_col,
-                    text="Reserve Room",
-                    width=145,
-                    height=36,
-                    corner_radius=18,
-                    kind="gold",
-                    command=lambda r=room: self._open_booking_dialog(r, checkin, checkout)
-                ).pack(anchor="e")
-            else:
-                booked_btn = button(
-                    right_col,
-                    text="Booked on Dates",
-                    width=145,
-                    height=36,
-                    corner_radius=18,
-                    kind="ghost",
-                    border_width=1,
-                    border_color=theme.RED,
-                    command=lambda: None
-                )
-                booked_btn.configure(state="disabled", text_color=theme.RED)
-                booked_btn.pack(anchor="e")
+    def _map_point(self, branch, width, height):
+        x = (branch.longitude + 180) / 360 * width
+        y = (MAP_LAT_TOP - branch.latitude) / (MAP_LAT_TOP - MAP_LAT_BOTTOM) * height
+        return x, y
+
+    def _draw_map(self):
+        canvas = self.map_canvas
+        width = canvas.winfo_width()
+        if width < 200 or self._map_photo is None:
+            return
+        scale = scale_of(self)
+        height = int(width * self._map_photo.height / self._map_photo.width)
+        if abs(canvas.winfo_height() - height) > 2:
+            canvas.configure(height=height)  # keeps the map's proportions; triggers one more redraw
+
+        # flattened onto the panel color: Tk converts big transparent (RGBA) images very slowly
+        world = self._map_photo.resize((width, height), Image.Resampling.LANCZOS)
+        flat = Image.new("RGB", world.size, theme.PANEL)
+        flat.paste(world, (0, 0), world)
+        self._map_image = ImageTk.PhotoImage(flat, master=canvas)
+        canvas.delete("all")
+        canvas.create_image(0, 0, image=self._map_image, anchor="nw")
+
+        pin_size, halo_size = int(14 * scale), int(40 * scale)
+        self._pin_images = {
+            "normal": self._circle_image(canvas, pin_size, theme.GOLD),
+            "selected": self._circle_image(canvas, halo_size, theme.GOLD, halo=True),
+        }
+        for branch in self.branches:
+            x, y = self._map_point(branch, width, height)
+            selected = branch.id == self.branch.id
+            tag = f"pin:{branch.id}"
+            canvas.create_image(x, y, image=self._pin_images["selected" if selected else "normal"], tags=(tag,))
+            text(canvas, x + 14 * scale, y, branch.city, pixel_size(self, theme.TEXT_BODY),
+                 color=theme.GOLD if selected else theme.WHITE, anchor="w", weight="bold", tags=(tag,))
+            canvas.tag_bind(tag, "<Button-1>", lambda event, branch_id=branch.id: self.set_branch(branch_id))
+            canvas.tag_bind(tag, "<Enter>", lambda event: canvas.configure(cursor="hand2"))
+            canvas.tag_bind(tag, "<Leave>", lambda event: canvas.configure(cursor=""))
+
+    # ---------- testimonials ----------
+
+    def create_testimonials_section(self):
+        self.testimonials_section = ctk.CTkFrame(master=self.page, fg_color="transparent")
+        self.testimonials_section.pack(fill="x", padx=SIDE_PADDING, pady=(88, 0))
+
+        self._section_header(self.testimonials_section, "GUEST STORIES", "What Our Guests Say",
+                             "A few words from people who stayed with us.")
+
+        grid = ctk.CTkFrame(master=self.testimonials_section, fg_color="transparent")
+        grid.pack(pady=(24, 0))
+        for name, city, quote in TESTIMONIALS:
+            card = ctk.CTkFrame(master=grid, fg_color=theme.PANEL, corner_radius=18,
+                                border_width=1, border_color=theme.FIELD, width=STORY_WIDTH)
+            initials = "".join(part[0] for part in name.replace(".", "").split())[:2]
+            # a CTkLabel widens itself by its corner radius, so the circle is a fixed-size frame
+            avatar = ctk.CTkFrame(master=card, width=64, height=64, corner_radius=32, fg_color=theme.GOLD)
+            avatar.pack(pady=(28, 12))
+            avatar.pack_propagate(False)
+            ctk.CTkLabel(master=avatar, text=initials, fg_color="transparent", text_color=theme.BG,
+                         font=theme.heading(theme.TEXT_TITLE)).place(relx=0.5, rely=0.5, anchor="center")
+            label(card, text="★ ★ ★ ★ ★", size=theme.TEXT_SMALL, color=theme.GOLD).pack()
+            ctk.CTkLabel(master=card, text=f"“{quote}”", text_color=theme.WHITE, wraplength=STORY_WIDTH - 56,
+                         justify="center", font=(theme.HEADING, theme.TEXT_LEAD, "italic")).pack(padx=28, pady=(12, 16))
+            label(card, text=name, size=theme.TEXT_BODY, weight="bold").pack()
+            label(card, text=f"Stayed in {city}", size=theme.TEXT_SMALL, color=theme.MUTED).pack(pady=(2, 28))
+            self._story_cards.append(card)
+
+    # ---------- dialogs ----------
 
     def _center_dialog(self, dialog, width: int, height: int):
         root = self.winfo_toplevel()
@@ -415,8 +804,12 @@ class CustomerPanel(ctk.CTkFrame):
         y = root.winfo_rooty() + (root.winfo_height() - height) // 2
         dialog.geometry(f"{width}x{height}+{max(0, x)}+{max(0, y)}")
 
+    def _dialog_caption(self, parent, caption_text):
+        label(parent, text=caption_text, size=theme.TEXT_SMALL, color=theme.GOLD, serif=True).pack(anchor="w", pady=(4, 2))
+
     def _open_booking_dialog(self, room, checkin, checkout):
         guests_count = self._get_selected_guests()
+        branch = self.branch
 
         if guests_count > room.capacity:
             messagebox.showwarning(
@@ -433,7 +826,7 @@ class CustomerPanel(ctk.CTkFrame):
         dialog.title("Complete Your Reservation")
         dialog.configure(fg_color=theme.BG)
         dialog.resizable(False, False)
-        self._center_dialog(dialog, 470, 535)
+        self._center_dialog(dialog, 470, 560)
         dialog.grab_set()
 
         btn_row = ctk.CTkFrame(master=dialog, fg_color="transparent")
@@ -450,39 +843,39 @@ class CustomerPanel(ctk.CTkFrame):
 
         label(
             summary,
-            text=f"Room #{room.id} — {room.name}",
-            size=16,
+            text=f"{room.name} Room — LoftHouse {branch.city}",
+            size=theme.TEXT_TITLE - 2,
             color=theme.GOLD,
             serif=True
         ).pack(anchor="w", padx=18, pady=(14, 4))
 
         label(
             summary,
-            text=f"Check-in: {checkin.isoformat()}    |    Check-out: {checkout.isoformat()}",
-            size=12,
-            color=theme.WHITE
+            text=f"Room #{room.id}   ·   {checkin.isoformat()}  →  {checkout.isoformat()}",
+            size=theme.TEXT_BODY
         ).pack(anchor="w", padx=18)
 
         label(
             summary,
-            text=f"Guests: {guests_count}    |    Total ({nights} {'night' if nights == 1 else 'nights'}):  ${total_price:.2f}",
-            size=13,
-            color=theme.GOLD
+            text=f"Guests: {guests_count}    |    Total ({plural(nights, 'night')}):  {branch.format_price(total_price)}",
+            size=theme.TEXT_BODY,
+            color=theme.GOLD,
+            weight="bold"
         ).pack(anchor="w", padx=18, pady=(4, 14))
 
         form = ctk.CTkFrame(master=dialog, fg_color="transparent")
         form.pack(fill="both", expand=True, padx=25)
 
-        label(form, text="FULL NAME *", size=11, color=theme.GOLD, serif=True).pack(anchor="w", pady=(4, 2))
-        name_entry = entry(form, text="e.g. John Doe", width=420, height=36)
+        self._dialog_caption(form, "FULL NAME *")
+        name_entry = entry(form, text="e.g. John Doe", width=420, height=38)
         name_entry.pack(fill="x", pady=(0, 10))
 
-        label(form, text="EMAIL ADDRESS *", size=11, color=theme.GOLD, serif=True).pack(anchor="w", pady=(4, 2))
-        email_entry = entry(form, text="e.g. john@example.com", width=420, height=36)
+        self._dialog_caption(form, "EMAIL ADDRESS *")
+        email_entry = entry(form, text="e.g. john@example.com", width=420, height=38)
         email_entry.pack(fill="x", pady=(0, 10))
 
-        label(form, text="PHONE NUMBER *", size=11, color=theme.GOLD, serif=True).pack(anchor="w", pady=(4, 2))
-        phone_entry = entry(form, text="e.g. +387 61 123 456", width=420, height=36)
+        self._dialog_caption(form, "PHONE NUMBER *")
+        phone_entry = entry(form, text="e.g. +387 61 123 456", width=420, height=38)
         phone_entry.pack(fill="x", pady=(0, 10))
 
         def submit_booking(event=None):
@@ -502,7 +895,8 @@ class CustomerPanel(ctk.CTkFrame):
                     guest_phone=guest_phone,
                     checkin=checkin,
                     checkout=checkout,
-                    guests_count=guests_count
+                    guests_count=guests_count,
+                    branch_id=branch.id
                 )
             except ValueError as err:
                 messagebox.showwarning("Invalid Reservation", str(err), parent=dialog)
@@ -511,7 +905,8 @@ class CustomerPanel(ctk.CTkFrame):
             dialog.destroy()
             messagebox.showinfo(
                 "Reservation Confirmed",
-                f"Your room has been reserved!\n\nReservation Code: {new_reservation.reservation_id}\n"
+                f"Your room at LoftHouse {branch.city} has been reserved!\n\n"
+                f"Reservation Code: {new_reservation.reservation_id}\n"
                 f"Save this code to view, edit, or cancel your booking in 'My Reservation'."
             )
 
@@ -530,6 +925,7 @@ class CustomerPanel(ctk.CTkFrame):
             width=120,
             height=40,
             corner_radius=20,
+            size=theme.TEXT_BODY,
             kind="ghost",
             border_width=1,
             border_color=theme.FIELD,
@@ -542,70 +938,57 @@ class CustomerPanel(ctk.CTkFrame):
             width=200,
             height=40,
             corner_radius=20,
+            size=theme.TEXT_BODY,
             kind="gold",
             command=submit_booking
         ).pack(side="right")
 
-    def create_manage_tab_widgets(self):
-        search_bar = ctk.CTkFrame(
-            master=self.manage_reservation_tab,
+    # ---------- my reservation ----------
+
+    def create_manage_section(self):
+        self.manage_section = ctk.CTkFrame(master=self.page, fg_color="transparent")
+        self.manage_section.pack(fill="x", padx=SIDE_PADDING, pady=(88, 0))
+
+        panel = ctk.CTkFrame(
+            master=self.manage_section,
             fg_color=theme.PANEL,
-            corner_radius=20,
+            corner_radius=28,
             border_width=1,
             border_color=theme.FIELD
         )
-        search_bar.pack(fill="x", padx=20, pady=(18, 15))
+        panel.pack(fill="x")
 
-        left_box = ctk.CTkFrame(master=search_bar, fg_color="transparent")
-        left_box.pack(side="left", padx=25, pady=16)
+        header = ctk.CTkFrame(master=panel, fg_color="transparent")
+        header.pack(pady=(36, 0))
+        self._section_header(header, "MY RESERVATION", "Find, Change or Cancel Your Booking",
+                             "Enter your exact Reservation Code, Email, or Phone to view, edit, or cancel your booking.")
 
-        label(
-            left_box,
-            text="EXACT RESERVATION CODE, EMAIL, OR PHONE",
-            size=10,
-            color=theme.GOLD,
-            serif=True
-        ).pack(anchor="w")
+        search_row = ctk.CTkFrame(master=panel, fg_color="transparent")
+        search_row.pack(pady=(24, 36))
 
         self.lookup_entry = entry(
-            left_box,
+            search_row,
             text="e.g. LH-7B3200 or john@example.com",
-            width=360,
-            height=36
+            width=380,
+            height=46
         )
-        self.lookup_entry.configure(corner_radius=14)
-        self.lookup_entry.pack(pady=(5, 0))
+        self.lookup_entry.configure(corner_radius=23, font=theme.body(theme.TEXT_BODY))
+        self.lookup_entry.pack(side="left", padx=(0, 12))
         self.lookup_entry.bind("<Return>", lambda e: self._search_reservations())
 
-        right_box = ctk.CTkFrame(master=search_bar, fg_color="transparent")
-        right_box.pack(side="right", padx=25, pady=16)
-
         button(
-            right_box,
+            search_row,
             text="Find Reservation",
-            width=175,
-            height=42,
-            corner_radius=21,
+            width=180,
+            height=46,
+            corner_radius=23,
+            size=theme.TEXT_BODY,
             kind="gold",
             command=self._search_reservations
         ).pack(side="left")
 
-        self.my_reservations_frame = ctk.CTkScrollableFrame(
-            master=self.manage_reservation_tab,
-            fg_color=theme.PANEL,
-            corner_radius=20,
-            border_width=1,
-            border_color=theme.FIELD
-        )
-        self.my_reservations_frame.pack(fill="both", expand=True, padx=20, pady=(0, 15))
-
-        label(
-            self.my_reservations_frame,
-            text="Enter your exact Reservation Code, Email, or Phone above to view, edit, or cancel your booking.",
-            size=13,
-            color=theme.MUTED,
-            serif=True
-        ).pack(pady=80)
+        self.my_reservations_frame = ctk.CTkFrame(master=self.manage_section, fg_color="transparent")
+        self.my_reservations_frame.pack(fill="x", pady=(8, 0))
 
     def _search_reservations(self):
         query = self.lookup_entry.get().strip()
@@ -622,106 +1005,116 @@ class CustomerPanel(ctk.CTkFrame):
             label(
                 self.my_reservations_frame,
                 text="No reservations found matching your details.",
-                size=14,
+                size=theme.TEXT_LEAD,
                 color=theme.MUTED,
                 serif=True
-            ).pack(pady=80)
+            ).pack(pady=40)
             return
 
         for res in reversed(matches):
-            is_active = res.status == "active"
-            contact_detail = res.guest.email or res.guest.phone
-            contact_text = f" ({contact_detail})" if contact_detail else ""
+            self._create_reservation_card(res)
 
-            card = ctk.CTkFrame(
-                master=self.my_reservations_frame,
-                fg_color=theme.BG,
-                corner_radius=16,
+    def _create_reservation_card(self, res):
+        is_active = res.status == "active"
+        status_color = STATUS_COLORS.get(res.status, theme.MUTED)
+        branch = self.branches_by_id.get(res.branch_id, self.branch)
+        contact_detail = res.guest.email or res.guest.phone
+        contact_text = f" ({contact_detail})" if contact_detail else ""
+
+        card = ctk.CTkFrame(
+            master=self.my_reservations_frame,
+            fg_color=theme.PANEL,
+            corner_radius=18,
+            border_width=1,
+            border_color=status_color
+        )
+        card.pack(fill="x", pady=8)
+
+        left_col = ctk.CTkFrame(master=card, fg_color="transparent")
+        left_col.pack(side="left", fill="both", expand=True, padx=24, pady=18)
+
+        top_row = ctk.CTkFrame(master=left_col, fg_color="transparent")
+        top_row.pack(anchor="w")
+
+        label(top_row, text=res.reservation_id, size=theme.TEXT_TITLE - 2, color=theme.GOLD,
+              weight="bold").pack(side="left")
+        ctk.CTkLabel(
+            master=top_row,
+            text=res.status.upper(),
+            fg_color=status_color,
+            text_color=theme.BG,
+            corner_radius=10,
+            height=22,
+            font=theme.body(theme.TEXT_SMALL - 1, "bold")
+        ).pack(side="left", padx=12, ipadx=6)
+
+        label(
+            left_col,
+            text=f"LoftHouse {branch.city}  ·  Room #{res.room_id}  ·  {res.room_name}",
+            size=theme.TEXT_BODY
+        ).pack(anchor="w", pady=(6, 2))
+
+        label(
+            left_col,
+            text=f"Guest: {res.guest.full_name}{contact_text}   •   Guests: {res.guests_count}",
+            size=theme.TEXT_BODY,
+            color=theme.MUTED
+        ).pack(anchor="w")
+
+        label(
+            left_col,
+            text=f"Stay: {res.check_in}  →  {res.check_out}",
+            size=theme.TEXT_BODY,
+            color=theme.MUTED
+        ).pack(anchor="w")
+
+        right_col = ctk.CTkFrame(master=card, fg_color="transparent")
+        right_col.pack(side="right", padx=24, pady=18)
+
+        label(
+            right_col,
+            text=f"{plural(res.nights, 'night')} × {branch.format_price(float(res.price_per_night))}",
+            size=theme.TEXT_BODY,
+            color=theme.MUTED
+        ).pack(anchor="e")
+
+        label(
+            right_col,
+            text=f"Total: {branch.format_price(float(res.total_price))}",
+            size=theme.TEXT_TITLE - 2,
+            weight="bold"
+        ).pack(anchor="e", pady=(2, 10))
+
+        if is_active:
+            actions_row = ctk.CTkFrame(master=right_col, fg_color="transparent")
+            actions_row.pack(anchor="e")
+
+            button(
+                actions_row,
+                text="Edit Booking",
+                width=130,
+                height=38,
+                corner_radius=19,
+                size=theme.TEXT_BODY,
+                kind="ghost",
                 border_width=1,
-                border_color=theme.GOLD if is_active else theme.RED
-            )
-            card.pack(fill="x", padx=15, pady=8)
+                border_color=theme.GOLD,
+                command=lambda: self._open_edit_dialog(res)
+            ).pack(side="left", padx=(0, 8))
 
-            left_col = ctk.CTkFrame(master=card, fg_color="transparent")
-            left_col.pack(side="left", fill="both", expand=True, padx=20, pady=15)
-
-            top_row = ctk.CTkFrame(master=left_col, fg_color="transparent")
-            top_row.pack(anchor="w")
-
-            label(
-                top_row,
-                text=f"Code: {res.reservation_id}   |   Room #{res.room_id} ({res.room_name})",
-                size=15,
-                color=theme.GOLD,
-                serif=True
+            button(
+                actions_row,
+                text="Cancel Booking",
+                width=135,
+                height=38,
+                corner_radius=19,
+                size=theme.TEXT_BODY,
+                kind="danger",
+                command=lambda: self._cancel_reservation(res.reservation_id)
             ).pack(side="left")
-
-            label(
-                top_row,
-                text=f"    [{res.status.upper()}]",
-                size=12,
-                color=theme.GOLD if is_active else theme.RED
-            ).pack(side="left")
-
-            label(
-                left_col,
-                text=f"Guest: {res.guest.full_name}{contact_text}   •   Guests: {res.guests_count}",
-                size=12,
-                color=theme.WHITE
-            ).pack(anchor="w", pady=(6, 2))
-
-            label(
-                left_col,
-                text=f"Stay: {res.check_in}  →  {res.check_out}",
-                size=12,
-                color=theme.MUTED
-            ).pack(anchor="w")
-
-            right_col = ctk.CTkFrame(master=card, fg_color="transparent")
-            right_col.pack(side="right", padx=20, pady=15)
-
-            label(
-                right_col,
-                text=f"{res.nights} {'night' if res.nights == 1 else 'nights'} × ${float(res.price_per_night):.2f}",
-                size=12,
-                color=theme.MUTED
-            ).pack(anchor="e")
-
-            label(
-                right_col,
-                text=f"Total: ${float(res.total_price):.2f}",
-                size=15,
-                color=theme.WHITE,
-                serif=True
-            ).pack(anchor="e", pady=(2, 8))
-
-            if is_active:
-                actions_row = ctk.CTkFrame(master=right_col, fg_color="transparent")
-                actions_row.pack(anchor="e")
-
-                button(
-                    actions_row,
-                    text="Edit Booking",
-                    width=130,
-                    height=36,
-                    corner_radius=18,
-                    kind="ghost",
-                    border_width=1,
-                    border_color=theme.GOLD,
-                    command=lambda r=res: self._open_edit_dialog(r)
-                ).pack(side="left", padx=(0, 8))
-
-                button(
-                    actions_row,
-                    text="Cancel Booking",
-                    width=135,
-                    height=36,
-                    corner_radius=18,
-                    kind="danger",
-                    command=lambda rid=res.reservation_id: self._cancel_reservation(rid)
-                ).pack(side="left")
 
     def _open_edit_dialog(self, reservation):
+        branch = self.branches_by_id.get(reservation.branch_id, self.branch)
         dialog = ctk.CTkToplevel(self)
         dialog.title(f"Edit Reservation {reservation.reservation_id}")
         dialog.configure(fg_color=theme.BG)
@@ -743,18 +1136,25 @@ class CustomerPanel(ctk.CTkFrame):
 
         label(
             summary,
-            text=f"{reservation.reservation_id}  —  Room #{reservation.room_id} ({reservation.room_name})",
-            size=15,
+            text=f"{reservation.reservation_id}  —  LoftHouse {branch.city}",
+            size=theme.TEXT_TITLE - 2,
             color=theme.GOLD,
-            serif=True
+            weight="bold"
         ).pack(anchor="w", padx=18, pady=(14, 4))
 
         label(
             summary,
-            text=f"Guest: {reservation.guest.full_name}   •   Rate: ${reservation.price_per_night:.2f} / night",
-            size=12,
-            color=theme.WHITE
-        ).pack(anchor="w", padx=18, pady=(0, 14))
+            text=f"Room #{reservation.room_id} ({reservation.room_name})   •   "
+                 f"Rate: {branch.format_price(reservation.price_per_night)} / night",
+            size=theme.TEXT_BODY
+        ).pack(anchor="w", padx=18)
+
+        label(
+            summary,
+            text=f"Guest: {reservation.guest.full_name}",
+            size=theme.TEXT_BODY,
+            color=theme.MUTED
+        ).pack(anchor="w", padx=18, pady=(2, 14))
 
         form = ctk.CTkFrame(master=dialog, fg_color="transparent")
         form.pack(fill="both", expand=True, padx=25)
@@ -776,47 +1176,15 @@ class CustomerPanel(ctk.CTkFrame):
 
         in_col = ctk.CTkFrame(master=dates_row, fg_color="transparent")
         in_col.pack(side="left", expand=True, fill="x", padx=(0, 8))
-        label(in_col, text="NEW CHECK-IN *", size=11, color=theme.GOLD, serif=True).pack(anchor="w", pady=(0, 4))
-        edit_checkin = DateEntry(
-            master=in_col,
-            width=16,
-            background=theme.GOLD,
-            foreground=theme.BG,
-            normalbackground=theme.WHITE,
-            normalforeground=theme.BG,
-            weekendbackground=theme.WHITE,
-            weekendforeground=theme.BG,
-            selectbackground=theme.GOLD,
-            selectforeground=theme.BG,
-            borderwidth=0,
-            date_pattern="yyyy-mm-dd",
-            mindate=today,
-            font=theme.body(11)
-        )
-        edit_checkin.set_date(initial_in)
-        edit_checkin.pack(anchor="w", ipady=4)
+        self._dialog_caption(in_col, "NEW CHECK-IN *")
+        edit_checkin = self._date_entry(in_col, today, initial_in)
+        edit_checkin.pack(anchor="w", ipady=6)
 
         out_col = ctk.CTkFrame(master=dates_row, fg_color="transparent")
         out_col.pack(side="left", expand=True, fill="x", padx=(8, 0))
-        label(out_col, text="NEW CHECK-OUT *", size=11, color=theme.GOLD, serif=True).pack(anchor="w", pady=(0, 4))
-        edit_checkout = DateEntry(
-            master=out_col,
-            width=16,
-            background=theme.GOLD,
-            foreground=theme.BG,
-            normalbackground=theme.WHITE,
-            normalforeground=theme.BG,
-            weekendbackground=theme.WHITE,
-            weekendforeground=theme.BG,
-            selectbackground=theme.GOLD,
-            selectforeground=theme.BG,
-            borderwidth=0,
-            date_pattern="yyyy-mm-dd",
-            mindate=min_initial_out,
-            font=theme.body(11)
-        )
-        edit_checkout.set_date(initial_out)
-        edit_checkout.pack(anchor="w", ipady=4)
+        self._dialog_caption(out_col, "NEW CHECK-OUT *")
+        edit_checkout = self._date_entry(out_col, min_initial_out, initial_out)
+        edit_checkout.pack(anchor="w", ipady=6)
 
         def on_edit_checkin_selected(event):
             selected_in = edit_checkin.get_date()
@@ -827,13 +1195,13 @@ class CustomerPanel(ctk.CTkFrame):
 
         edit_checkin.bind("<<DateEntrySelected>>", on_edit_checkin_selected)
 
-        label(form, text="EMAIL ADDRESS *", size=11, color=theme.GOLD, serif=True).pack(anchor="w", pady=(4, 2))
-        email_entry = entry(form, text="e.g. john@example.com", width=420, height=36)
+        self._dialog_caption(form, "EMAIL ADDRESS *")
+        email_entry = entry(form, text="e.g. john@example.com", width=420, height=38)
         email_entry.insert(0, reservation.guest.email)
         email_entry.pack(fill="x", pady=(0, 10))
 
-        label(form, text="PHONE NUMBER *", size=11, color=theme.GOLD, serif=True).pack(anchor="w", pady=(4, 2))
-        phone_entry = entry(form, text="e.g. +387 61 123 456", width=420, height=36)
+        self._dialog_caption(form, "PHONE NUMBER *")
+        phone_entry = entry(form, text="e.g. +387 61 123 456", width=420, height=38)
         phone_entry.insert(0, reservation.guest.phone)
         phone_entry.pack(fill="x", pady=(0, 10))
 
@@ -858,7 +1226,8 @@ class CustomerPanel(ctk.CTkFrame):
             dialog.destroy()
             messagebox.showinfo(
                 "Reservation Updated",
-                f"Reservation {updated.reservation_id} has been updated.\nNew Total: ${updated.total_price:.2f}"
+                f"Reservation {updated.reservation_id} has been updated.\n"
+                f"New Total: {branch.format_price(updated.total_price)}"
             )
             self.check_availability()
             self.lookup_entry.delete(0, "end")
@@ -875,6 +1244,7 @@ class CustomerPanel(ctk.CTkFrame):
             width=120,
             height=40,
             corner_radius=20,
+            size=theme.TEXT_BODY,
             kind="ghost",
             border_width=1,
             border_color=theme.FIELD,
@@ -887,6 +1257,7 @@ class CustomerPanel(ctk.CTkFrame):
             width=200,
             height=40,
             corner_radius=20,
+            size=theme.TEXT_BODY,
             kind="gold",
             command=save_changes
         ).pack(side="right")
@@ -905,14 +1276,77 @@ class CustomerPanel(ctk.CTkFrame):
         if self.lookup_entry.get().strip():
             self._search_reservations()
 
-    def on_checkin_selected(self, event):
-        selected_checkin = self.checkin_entry.get_date()
-        min_checkout = selected_checkin + datetime.timedelta(days=1)
+    # ---------- footer ----------
 
-        self.checkout_entry.configure(mindate=min_checkout)
+    def create_footer(self):
+        self.footer = ctk.CTkFrame(master=self.page, fg_color=theme.PANEL, corner_radius=0)
+        self.footer.pack(fill="x", pady=(88, 0))
 
-        if self.checkout_entry.get_date() < min_checkout:
-            self.checkout_entry.set_date(min_checkout)
+        self.footer_inner = ctk.CTkFrame(master=self.footer, fg_color="transparent")
+        self.footer_inner.pack(fill="x", padx=SIDE_PADDING, pady=(48, 24))
+        self.footer_inner.grid_columnconfigure(0, weight=2)
+        self.footer_inner.grid_columnconfigure((1, 2), weight=1)
+
+        about = ctk.CTkFrame(master=self.footer_inner, fg_color="transparent")
+        about.grid(row=0, column=0, sticky="nw", padx=(0, 40))
+        label(about, text="LoftHouse", size=22, color=theme.GOLD, serif=True).pack(anchor="w", pady=(0, 12))
+        label(
+            about,
+            text="Boutique hotels in Saint Petersburg, Berlin, Sarajevo and Okinawa. Search free rooms "
+                 "by dates and guests, book in a minute and manage your reservation online.",
+            size=theme.TEXT_BODY,
+            color=theme.MUTED,
+            wraplength=380,
+            justify="left"
+        ).pack(anchor="w")
+
+        explore = ctk.CTkFrame(master=self.footer_inner, fg_color="transparent")
+        explore.grid(row=0, column=1, sticky="nw")
+        label(explore, text="Explore", size=theme.TEXT_LEAD, serif=True).pack(anchor="w", pady=(4, 12))
+        for link_text, command in (
+            ("Home", self.go_back_to_welcome),
+            ("Rooms", lambda: self.scroll_to(self.rooms_section)),
+            ("Destinations", lambda: self.scroll_to(self.map_section)),
+            ("My Reservation", lambda: self.scroll_to(self.manage_section)),
+        ):
+            self._link(explore, link_text, command, size=theme.TEXT_BODY).pack(anchor="w", pady=(0, 8))
+
+        contact = ctk.CTkFrame(master=self.footer_inner, fg_color="transparent")
+        contact.grid(row=0, column=2, sticky="nw")
+        label(contact, text="Contact", size=theme.TEXT_LEAD, serif=True).pack(anchor="w", pady=(4, 12))
+        self.footer_address = label(contact, text="", size=theme.TEXT_BODY, color=theme.MUTED)
+        self.footer_address.pack(anchor="w", pady=(0, 8))
+        self.footer_phone = label(contact, text="", size=theme.TEXT_BODY, color=theme.MUTED)
+        self.footer_phone.pack(anchor="w")
+
+        self.footer_bar = ctk.CTkFrame(master=self.footer, fg_color="transparent")
+        self.footer_bar.pack(fill="x", padx=SIDE_PADDING, pady=(0, 20))
+        ctk.CTkFrame(master=self.footer_bar, fg_color=theme.FIELD, height=1, corner_radius=0).pack(fill="x", pady=(0, 14))
+        label(
+            self.footer_bar,
+            text=f"© {datetime.date.today().year} Jusuf Inc. All rights reserved.",
+            size=theme.TEXT_SMALL,
+            color=theme.MUTED
+        ).pack(anchor="e")
+
+    # ---------- responsive layout ----------
+
+    def _apply_layout(self):
+        width = self.page.winfo_width() / scale_of(self)
+        content_width = min(MAX_CONTENT_WIDTH, width - 2 * SIDE_PADDING)
+        side = max(SIDE_PADDING, (width - content_width) / 2)
+        for section in self.sections:
+            section.pack_configure(padx=side)
+
+        room_columns = max(1, min(4, int((content_width + CARD_GAP) // (CARD_WIDTH + CARD_GAP))))
+        if room_columns != self._room_columns:
+            self._room_columns = room_columns
+            self._grid_cards(self._room_cards, room_columns)
+
+        story_columns = max(1, min(3, int((content_width + CARD_GAP) // (STORY_WIDTH + CARD_GAP))))
+        if story_columns != self._story_columns:
+            self._story_columns = story_columns
+            self._grid_cards(self._story_cards, story_columns)
 
     def go_back_to_welcome(self):
         self.hotel.show('welcome')
