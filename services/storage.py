@@ -4,6 +4,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 ROOMS_FILE = BASE_DIR / "data" / "rooms.json"
+BRANCHES_FILE = BASE_DIR / "data" / "branches.json"
 LEGACY_RESERVATIONS_FILE = BASE_DIR / "data" / "reservasitions.json"
 DEFAULT_RESERVATIONS_FILE = BASE_DIR / "data" / "reservations.json"
 
@@ -23,6 +24,9 @@ class Storage:
 
     def load_reservations(self) -> list:
         return self.load_list(self.reservations_file, key="reservations")
+
+    def load_branches(self) -> list:
+        return self.load_list(BRANCHES_FILE, key="branches")
 
     def save_rooms(self, items: list):
         self.save_list(self.rooms_file, items, key="rooms")

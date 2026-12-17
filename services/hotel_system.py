@@ -2,7 +2,7 @@
 import datetime
 import re
 import uuid
-from models.entities import Room, Guest, Reservation
+from models.entities import Room, Guest, Reservation, Branch, DEFAULT_BRANCH_ID
 from services.storage import Storage
 from gui.admin import MyAdminPage
 from gui.admin_login import AdminLogin
@@ -64,13 +64,25 @@ class HotelSystem:
             for raw in raw_reservations
         ] # returns a list of Reservation objects (check entities.py)
 
+    # branches: every hotel has the same rooms (rooms.json), but its own reservations
+    def load_branches(self):
+        return [Branch.from_dict(raw) for raw in self.storage.load_branches()]
+
+    def get_branch(self, branch_id):
+        branches = self.load_branches()
+        for branch in branches:
+            if branch.id == branch_id:
+                return branch
+        return branches[0] if branches else None
+
     def is_room_available(
         self,
         room_id,
         checkin,
         checkout,
         ignore_reservation_id=None,
-        preloaded_reservations=None
+        preloaded_reservations=None,
+        branch_id=DEFAULT_BRANCH_ID
     ):
         raw_reservations = (
             preloaded_reservations
@@ -82,6 +94,8 @@ class HotelSystem:
             if ignore_reservation_id and res.reservation_id == ignore_reservation_id:
                 continue
             if res.status == "cancelled":
+                continue
+            if res.branch_id != branch_id:  # room 201 in Berlin does not block room 201 in Sarajevo
                 continue
             if str(res.room_id) != str(room_id):
                 continue
@@ -95,7 +109,7 @@ class HotelSystem:
                 continue
         return True
 
-    def get_rooms_with_availability(self, checkin, checkout):
+    def get_rooms_with_availability(self, checkin, checkout, branch_id=DEFAULT_BRANCH_ID):
         rooms = self.load_rooms()
         raw_reservations = self.storage.load_reservations()
         return [
@@ -105,21 +119,37 @@ class HotelSystem:
                     room.id,
                     checkin,
                     checkout,
-                    preloaded_reservations=raw_reservations
+                    preloaded_reservations=raw_reservations,
+                    branch_id=branch_id
                 )
             )
             for room in rooms
         ]
 
-    def get_available_rooms(self, guests, checkin, checkout):
+    def get_available_rooms(self, guests, checkin, checkout, branch_id=DEFAULT_BRANCH_ID):
         return [
             room
-            for room, available in self.get_rooms_with_availability(checkin, checkout)
+            for room, available in self.get_rooms_with_availability(checkin, checkout, branch_id)
             if room.capacity >= guests and available
         ]
 
+    def get_room_types_with_availability(self, checkin, checkout, branch_id=DEFAULT_BRANCH_ID):
+        """One entry per room type: (room to book, number of free rooms of that type).
+        The room is the first free one, or the first room of the type when all are booked."""
+        room_types = {}
+        for room, available in self.get_rooms_with_availability(checkin, checkout, branch_id):
+            key = room.name.strip().lower()
+            if key not in room_types:
+                room_types[key] = [room, 0]
+            if available:
+                if room_types[key][1] == 0:
+                    room_types[key][0] = room
+                room_types[key][1] += 1
+        return [(room, free_count) for room, free_count in room_types.values()]
+
     #reservation managment
-    def create_reservation(self, room, guest_name, guest_email, guest_phone, checkin, checkout, guests_count):
+    def create_reservation(self, room, guest_name, guest_email, guest_phone, checkin, checkout, guests_count,
+                           branch_id=DEFAULT_BRANCH_ID):
         today = datetime.date.today()
         if checkin < today:
             raise ValueError("Check-in date cannot be in the past.")
@@ -131,7 +161,8 @@ class HotelSystem:
         self.validate_guest_details(guest_name, guest_email, guest_phone)
 
         reservations = self.storage.load_reservations()
-        if not self.is_room_available(room.id, checkin, checkout, preloaded_reservations=reservations):
+        if not self.is_room_available(room.id, checkin, checkout, preloaded_reservations=reservations,
+                                      branch_id=branch_id):
             raise ValueError(f"Room #{room.id} is already booked for the selected dates.")
 
         existing_ids = {
@@ -160,7 +191,8 @@ class HotelSystem:
             nights=nights,
             price_per_night=room.price,
             total_price=total_price,
-            status="active"
+            status="active",
+            branch_id=branch_id
         )
 
         reservations.append(new_reservation.to_dict())
@@ -219,7 +251,8 @@ class HotelSystem:
                     new_checkin,
                     new_checkout,
                     ignore_reservation_id=reservation_id,
-                    preloaded_reservations=raw_reservations
+                    preloaded_reservations=raw_reservations,
+                    branch_id=res_obj.branch_id
                 ):
                     raise ValueError(f"Room #{res_obj.room_id} is not available for the new dates.")
 
