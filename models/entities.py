@@ -8,6 +8,45 @@ ROOM_DESCRIPTIONS = {
     "suite": "Luxury executive suite with king bed, living area, Wi-Fi & panoramic view.",
 }
 ROOM_TYPES = {"Single": 1, "Double": 2, "Family": 4, "Suite": 3}
+# reservations made before branches existed belong to the first hotel
+DEFAULT_BRANCH_ID = "russia"
+
+
+class Branch:
+    """A LoftHouse hotel in one country. Prices are stored in USD and shown in the local currency."""
+
+    def __init__(self, branch_id: str, country: str, city: str, address: str, phone: str,
+                 currency: str, symbol: str, rate: float, decimals: int, latitude: float, longitude: float):
+        self.id = branch_id
+        self.country = country
+        self.city = city
+        self.address = address
+        self.phone = phone
+        self.currency = currency
+        self.symbol = symbol
+        self.rate = float(rate)  # local currency units for 1 USD (fixed demo rate)
+        self.decimals = int(decimals)
+        self.latitude = float(latitude)
+        self.longitude = float(longitude)
+
+    def format_price(self, usd_amount: float) -> str:
+        return f"{self.symbol}{usd_amount * self.rate:,.{self.decimals}f}"
+
+    @classmethod
+    def from_dict(cls, data: dict):
+        return cls(
+            branch_id=data["id"],
+            country=data["country"],
+            city=data["city"],
+            address=data.get("address", ""),
+            phone=data.get("phone", ""),
+            currency=data.get("currency", "USD"),
+            symbol=data.get("symbol", "$"),
+            rate=data.get("rate", 1.0),
+            decimals=data.get("decimals", 2),
+            latitude=data.get("latitude", 0.0),
+            longitude=data.get("longitude", 0.0),
+        )
 
 
 class Room:
@@ -100,8 +139,10 @@ class Reservation:
         price_per_night: float = 0.0,
         total_price: float = None,
         status: str = "active",
+        branch_id: str = DEFAULT_BRANCH_ID,
     ):
         self.reservation_id = reservation_id
+        self.branch_id = branch_id
         self.room_id = room_id
         self.room_name = room_name
         self.guest = guest
@@ -133,6 +174,7 @@ class Reservation:
             "price_per_night": round(self.price_per_night, 2),
             "total_price": round(self.total_price, 2),
             "status": self.status,
+            "branch": self.branch_id,
         }
 
     @classmethod
@@ -173,4 +215,5 @@ class Reservation:
             price_per_night=price_per_night,
             total_price=total_price,
             status=status,
+            branch_id=data.get("branch") or DEFAULT_BRANCH_ID,
         )
