@@ -83,5 +83,40 @@
         "price_per_night": 240.0,
         "total_price": 240.0,
         "status": "active"
+    },
+    {
+        "number": "LH-EA9F15",
+        "guest": {
+            "first_name": "Furkan",
+            "last_name": "Aygul",
+            "email": "furkyy12@gmail.com",
+            "phone": "90-533-156-32-67"
+        },
+        "room_number": 201,
+        "room_type": "Double",
+        "check_in": "2026-12-17",
+        "check_out": "2026-12-20",
+        "guest_count": 2,
+        "price_per_night": 95.0,
+        "total_price": 285.0,
+        "status": "active"
+    },
+    {
+        "number": "LH-D3AA10",
+        "guest": {
+            "first_name": "рфрф",
+            "last_name": "",
+            "email": "рвпыо2@sahdjw.com",
+            "phone": "55555555"
+        },
+        "room_number": 301,
+        "room_type": "Family",
+        "check_in": "2026-12-15",
+        "check_out": "2026-12-16",
+        "guest_count": 3,
+        "price_per_night": 150.0,
+        "total_price": 150.0,
+        "status": "active",
+        "branch": "germany"
     }
 ]

@@ -1,0 +1,54 @@
+[
+    {
+        "id": "russia",
+        "country": "Russia",
+        "city": "Saint Petersburg",
+        "address": "10-15 Fontanka Embankment, Saint Petersburg",
+        "phone": "+7 (812) 123-45-67",
+        "currency": "RUB",
+        "symbol": "₽",
+        "rate": 80.0,
+        "decimals": 0,
+        "latitude": 59.94,
+        "longitude": 30.31
+    },
+    {
+        "id": "germany",
+        "country": "Germany",
+        "city": "Berlin",
+        "address": "Friedrichstraße 112, Berlin",
+        "phone": "+49 30 1234 5678",
+        "currency": "EUR",
+        "symbol": "€",
+        "rate": 0.86,
+        "decimals": 2,
+        "latitude": 52.52,
+        "longitude": 13.4
+    },
+    {
+        "id": "bosnia",
+        "country": "Bosnia and Herzegovina",
+        "city": "Sarajevo",
+        "address": "Ferhadija 15, Sarajevo",
+        "phone": "+387 33 123 456",
+        "currency": "BAM",
+        "symbol": "KM ",
+        "rate": 1.68,
+        "decimals": 2,
+        "latitude": 43.86,
+        "longitude": 18.41
+    },
+    {
+        "id": "japan",
+        "country": "Japan",
+        "city": "Okinawa",
+        "address": "Kokusai-dori 1-2-3, Naha, Okinawa",
+        "phone": "+81 98 123 4567",
+        "currency": "JPY",
+        "symbol": "¥",
+        "rate": 150.0,
+        "decimals": 0,
+        "latitude": 26.21,
+        "longitude": 127.68
+    }
+]
