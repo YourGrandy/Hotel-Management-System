@@ -15,6 +15,15 @@ RED_HOVER = "#97433C"
 HEADING = "Georgia"
 BODY = "Arial"
 
+# type scale in points. Georgia has old-style digits (3 and 5 hang below the line),
+# so prices and codes use the body font even inside headings.
+TEXT_SMALL = 11     # uppercase captions, hints, badges
+TEXT_BODY = 13      # body text, inputs, buttons
+TEXT_LEAD = 15      # navigation links, subtitles, prices
+TEXT_TITLE = 19     # card titles
+TEXT_SECTION = 30   # section headings
+TEXT_HERO = 42      # hero heading
+
 WELCOME_BG = Path(__file__).resolve().parent.parent / "img" / "Rectangle.png"
 
 def heading(size):
