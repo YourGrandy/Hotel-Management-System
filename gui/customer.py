@@ -28,7 +28,9 @@ MAP_LAT_BOTTOM = -58.0
 MAX_CONTENT_WIDTH = 1140
 SIDE_PADDING = 32
 MAX_WHEEL_STEP = 180
+WHEEL_COALESCE_INTERVAL_MS = 12
 SCROLL_FRAME_INTERVAL_MS = 16
+SCROLL_SPY_INTERVAL_MS = 80
 WHEEL_DEDUP_SECONDS = 0.05
 HERO_HEIGHT = 430
 BAR_HEIGHT = 124
@@ -125,8 +127,15 @@ class CustomerPanel(ctk.CTkFrame):
         self._scroll_bindings = []
         self._scroll_target_y = None
         self._scroll_accumulator = 0.0
+        self._pending_scroll_delta = 0.0
+        self._wheel_after_id = None
         self._scroll_after_id = None
         self._last_touchpad_scroll_at = None
+        self._scroll_spy_after_id = None
+        self._scroll_spy_fraction = 0.0
+        self._nav_links = {}
+        self._nav_sections = {}
+        self._active_nav_key = "home"
         self._hero_photo = self._load_hero_photo()
         self._hero_image = None  # Tkinter forgets images that are not referenced
         self._map_photo = Image.open(WORLD_MAP).convert("RGBA") if WORLD_MAP.exists() else None
@@ -151,6 +160,7 @@ class CustomerPanel(ctk.CTkFrame):
             scrollbar_button_color=theme.FIELD,
             scrollbar_button_hover_color=theme.MUTED
         )
+        self.page._parent_canvas.configure(yscrollcommand=self._on_page_yview)
         self.page.pack(fill="both", expand=True)
         if sys.platform.startswith("win"):
             self._scroll_bindings.append((
@@ -176,6 +186,13 @@ class CustomerPanel(ctk.CTkFrame):
         self.create_manage_section()
         self.create_footer()
 
+        self._nav_sections = {
+            "home": self.hero_section,
+            "rooms": self.rooms_section,
+            "destinations": self.map_section,
+            "reviews": self.testimonials_section,
+            "reservation": self.manage_section,
+        }
         # sections whose side padding follows the window width (content is centered, max 1140 px)
         self.sections = [
             self.nav_inner, self.hero_section, self.rooms_section, self.map_section,
@@ -223,6 +240,75 @@ class CustomerPanel(ctk.CTkFrame):
         link.bind("<Button-1>", lambda event: command())
         return link
 
+    def _nav_link(self, parent, key, link_text, command, size=14):
+        link = label(
+            parent,
+            text=link_text,
+            size=size,
+            color=theme.MUTED,
+            cursor="hand2",
+            fg_color="transparent",
+            corner_radius=5,
+            padx=4,
+            pady=2,
+        )
+        link.bind(
+            "<Enter>",
+            lambda _event: self._set_nav_link_hover(key, hovered=True),
+        )
+        link.bind(
+            "<Leave>",
+            lambda _event: self._set_nav_link_hover(key, hovered=False),
+        )
+        link.bind("<Button-1>", lambda _event: command())
+        self._nav_links[key] = link
+        return link
+
+    def _set_nav_link_hover(self, key, hovered):
+        if key != self._active_nav_key:
+            self._nav_links[key].configure(
+                text_color=theme.GOLD if hovered else theme.MUTED
+            )
+
+    def _set_active_nav_link(self, key):
+        self._active_nav_key = key
+        for link_key, link in self._nav_links.items():
+            active = link_key == key
+            link.configure(
+                text_color=theme.GOLD if active else theme.MUTED,
+                fg_color=theme.FIELD if active else "transparent",
+            )
+
+    def _on_page_yview(self, first, last):
+        self.page._scrollbar.set(first, last)
+        self._scroll_spy_fraction = float(first)
+        if self._scroll_spy_after_id is None:
+            self._scroll_spy_after_id = self.page._parent_canvas.after(
+                SCROLL_SPY_INTERVAL_MS, self._update_nav_scroll_spy
+            )
+
+    def _update_nav_scroll_spy(self):
+        self._scroll_spy_after_id = None
+        if not self._nav_sections:
+            return
+
+        canvas = self.page._parent_canvas
+        region = canvas.bbox("all")
+        if region is None:
+            return
+
+        content_height = region[3] - region[1]
+        marker_y = (
+            self._scroll_spy_fraction * content_height
+            + canvas.winfo_height() * 0.15
+        )
+        active_key = "home"
+        for key, section in self._nav_sections.items():
+            if section.winfo_y() > marker_y:
+                break
+            active_key = key
+        self._set_active_nav_link(active_key)
+
     def _set_selected(self, button_widget, selected):
         """Gold fill for the selected pill button, gold outline for the others."""
         if selected:
@@ -236,6 +322,10 @@ class CustomerPanel(ctk.CTkFrame):
 
     def scroll_to(self, section):
         self._stop_page_scroll_animation()
+        for key, nav_section in self._nav_sections.items():
+            if nav_section is section:
+                self._set_active_nav_link(key)
+                break
         self.page.update_idletasks()
         total_height = self.page.winfo_height()
         if total_height > 0:
@@ -243,11 +333,18 @@ class CustomerPanel(ctk.CTkFrame):
             self.page._parent_canvas.yview_moveto(section.winfo_y() / total_height)
 
     def _stop_page_scroll_animation(self):
+        if self._scroll_spy_after_id is not None:
+            self.page._parent_canvas.after_cancel(self._scroll_spy_after_id)
+            self._scroll_spy_after_id = None
+        if self._wheel_after_id is not None:
+            self.page._parent_canvas.after_cancel(self._wheel_after_id)
+            self._wheel_after_id = None
         if self._scroll_after_id is not None:
             self.page._parent_canvas.after_cancel(self._scroll_after_id)
             self._scroll_after_id = None
         self._scroll_target_y = None
         self._scroll_accumulator = 0.0
+        self._pending_scroll_delta = 0.0
 
     def _on_page_mousewheel(self, event, touchpad=False):
         if not self.page._check_if_valid_scroll(event.widget):
@@ -275,15 +372,31 @@ class CustomerPanel(ctk.CTkFrame):
                 return "break"
 
         canvas = self.page._parent_canvas
+        delta = min(max(delta, -MAX_WHEEL_STEP), MAX_WHEEL_STEP)
+        self._pending_scroll_delta += delta
+        if self._wheel_after_id is None:
+            self._wheel_after_id = canvas.after(
+                WHEEL_COALESCE_INTERVAL_MS, self._apply_pending_page_scroll
+            )
+        return "break"
+
+    def _apply_pending_page_scroll(self):
+        self._wheel_after_id = None
+        delta = self._pending_scroll_delta
+        self._pending_scroll_delta = 0.0
+        if delta == 0:
+            return
+
+        canvas = self.page._parent_canvas
         region = canvas.bbox("all")
         if region is None:
-            return "break"
+            return
 
         content_height = region[3] - region[1]
         viewport_height = canvas.winfo_height()
         max_offset = max(0, content_height - viewport_height)
         if content_height <= 0 or max_offset == 0:
-            return "break"
+            return
 
         current_top = canvas.yview()[0]
         current_y = (
@@ -291,7 +404,6 @@ class CustomerPanel(ctk.CTkFrame):
             if self._scroll_target_y is not None
             else current_top * content_height + self._scroll_accumulator
         )
-        delta = min(max(delta, -MAX_WHEEL_STEP), MAX_WHEEL_STEP)
         requested_y = current_y - delta
 
         self._scroll_target_y = min(max(requested_y, 0), max_offset)
@@ -301,7 +413,6 @@ class CustomerPanel(ctk.CTkFrame):
             self._scroll_after_id = canvas.after(
                 SCROLL_FRAME_INTERVAL_MS, self._animate_page_scroll
             )
-        return "break"
 
     def _animate_page_scroll(self):
         self._scroll_after_id = None
@@ -482,14 +593,17 @@ class CustomerPanel(ctk.CTkFrame):
         self.admin_nav_button.pack(side="right", padx=(18, 0))
 
         links = [
-            (i18n.t("nav_my_res", "My Reservation"), lambda: self.scroll_to(self.manage_section)),
-            (i18n.t("nav_reviews", "Reviews & Support"), lambda: self.scroll_to(self.testimonials_section)),
-            (i18n.t("nav_destinations", "Destinations"), lambda: self.scroll_to(self.map_section)),
-            (i18n.t("nav_rooms", "Rooms"), lambda: self.scroll_to(self.rooms_section)),
-            (i18n.t("nav_home", "Home"), self.go_to_home),
+            ("reservation", i18n.t("nav_my_res", "My Reservation"), lambda: self.scroll_to(self.manage_section)),
+            ("reviews", i18n.t("nav_reviews", "Reviews & Support"), lambda: self.scroll_to(self.testimonials_section)),
+            ("destinations", i18n.t("nav_destinations", "Destinations"), lambda: self.scroll_to(self.map_section)),
+            ("rooms", i18n.t("nav_rooms", "Rooms"), lambda: self.scroll_to(self.rooms_section)),
+            ("home", i18n.t("nav_home", "Home"), self.go_to_home),
         ]
-        for link_text, command in links:  # packed from the right, so the list is reversed
-            self._link(self.nav_inner, link_text, command, size=14).pack(side="right", padx=(18, 0))
+        for key, link_text, command in links:  # packed from the right, so the list is reversed
+            self._nav_link(
+                self.nav_inner, key, link_text, command, size=14
+            ).pack(side="right", padx=(18, 0))
+        self._set_active_nav_link("home")
 
     # ---------- hotel (branch) choice ----------
 
