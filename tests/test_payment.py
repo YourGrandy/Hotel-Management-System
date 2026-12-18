@@ -2,7 +2,7 @@ import datetime
 import unittest
 from unittest.mock import Mock
 
-from gui.payment import validate_card_details
+from gui.payment import expiry_dropdown_options, validate_card_details
 from models.entities import Reservation, Room
 from services import i18n
 from services.hotel_system import HotelSystem
@@ -49,6 +49,26 @@ class PaymentValidationTests(unittest.TestCase):
         self.assertEqual(
             validate_card_details("", "4242424242424242", "06/30", "123", self.today),
             i18n.t("card_name_required"),
+        )
+
+    def test_expiry_dropdown_options_cover_this_year_through_ten_years_ahead(self):
+        months, years = expiry_dropdown_options(datetime.date(2026, 12, 19))
+
+        self.assertEqual(months, [f"{month:02d}" for month in range(1, 13)])
+        self.assertEqual(years, [f"{year % 100:02d}" for year in range(2026, 2037)])
+
+    def test_rejects_expiry_in_previous_month_of_current_year(self):
+        today = datetime.date(2026, 12, 19)
+        details = ("Taylor Guest", "4242424242424242", "11/26", "123")
+
+        self.assertEqual(
+            validate_card_details(*details, today=today),
+            i18n.t("card_expired"),
+        )
+        self.assertIsNone(
+            validate_card_details(
+                "Taylor Guest", "4242424242424242", "12/26", "123", today=today
+            )
         )
 
 

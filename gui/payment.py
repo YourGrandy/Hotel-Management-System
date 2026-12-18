@@ -12,6 +12,13 @@ CARD_METHOD = "Credit/Debit Card"
 HOTEL_METHOD = "Pay at Hotel"
 
 
+def expiry_dropdown_options(today=None):
+    today = today or datetime.date.today()
+    months = [f"{month:02d}" for month in range(1, 13)]
+    years = [f"{year % 100:02d}" for year in range(today.year, today.year + 11)]
+    return months, years
+
+
 def validate_card_details(cardholder, card_number, expiry, cvv, today=None):
     if not cardholder.strip():
         return i18n.t("card_name_required")
@@ -140,10 +147,48 @@ class PaymentDialog(ctk.CTkToplevel):
 
         card_row = ctk.CTkFrame(self.card_fields, fg_color="transparent")
         card_row.pack(fill="x", padx=12, pady=(0, 8))
-        self.expiry_entry = self._card_entry("card_expiry", parent=card_row, width=210)
-        self.expiry_entry.pack(side="left", fill="x", expand=True, padx=(0, 6))
-        self.cvv_entry = self._card_entry("card_cvv", parent=card_row, width=140)
-        self.cvv_entry.pack(side="left", fill="x", expand=True, padx=(6, 0))
+        today = datetime.date.today()
+        months, years = expiry_dropdown_options(today)
+        expiry_frame = ctk.CTkFrame(card_row, fg_color="transparent")
+        expiry_frame.pack(side="left", fill="x", expand=True, padx=(0, 6))
+        label(
+            expiry_frame,
+            text=i18n.t("card_expiry"),
+            size=theme.TEXT_SMALL,
+            color=theme.MUTED,
+        ).pack(anchor="w", pady=(0, 2))
+        expiry_menus = ctk.CTkFrame(expiry_frame, fg_color="transparent")
+        expiry_menus.pack(fill="x")
+        menu_options = {
+            "height": 36,
+            "corner_radius": 8,
+            "fg_color": theme.FIELD,
+            "button_color": theme.GOLD,
+            "button_hover_color": theme.GOLD_HOVER,
+            "text_color": theme.WHITE,
+            "dropdown_fg_color": theme.PANEL,
+            "dropdown_hover_color": theme.FIELD,
+            "dropdown_text_color": theme.WHITE,
+            "font": theme.body(theme.TEXT_BODY),
+        }
+        self.expiry_month_menu = ctk.CTkOptionMenu(
+            expiry_menus,
+            values=months,
+            width=85,
+            **menu_options,
+        )
+        self.expiry_month_menu.set(f"{today.month:02d}")
+        self.expiry_month_menu.pack(side="left", fill="x", expand=True, padx=(0, 4))
+        self.expiry_year_menu = ctk.CTkOptionMenu(
+            expiry_menus,
+            values=years,
+            width=95,
+            **menu_options,
+        )
+        self.expiry_year_menu.set(f"{today.year % 100:02d}")
+        self.expiry_year_menu.pack(side="left", fill="x", expand=True, padx=(4, 0))
+        self.cvv_entry = self._card_entry("card_cvv", parent=card_row, width=120)
+        self.cvv_entry.pack(side="right", fill="x", expand=True, padx=(6, 0))
 
         label(
             content,
@@ -236,7 +281,6 @@ class PaymentDialog(ctk.CTkToplevel):
         for field in (
             self.cardholder_entry,
             self.card_number_entry,
-            self.expiry_entry,
             self.cvv_entry,
         ):
             field.delete(0, "end")
@@ -246,7 +290,7 @@ class PaymentDialog(ctk.CTkToplevel):
             error = validate_card_details(
                 self.cardholder_entry.get(),
                 self.card_number_entry.get(),
-                self.expiry_entry.get(),
+                f"{self.expiry_month_menu.get()}/{self.expiry_year_menu.get()}",
                 self.cvv_entry.get(),
             )
             if error:
