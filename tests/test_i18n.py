@@ -53,6 +53,15 @@ class TranslationTests(unittest.TestCase):
         i18n.set_lang("en")
         self.assertEqual(i18n.tf("view_rooms_branch", city="Berlin"), "View Rooms in Berlin")
 
+    def test_payment_checkout_labels_follow_selected_language(self):
+        i18n.set_lang("tr")
+        self.assertEqual(i18n.t("payment_title"), "Ödeme")
+        self.assertEqual(i18n.t("proceed_to_payment"), "Ödemeye Geç")
+
+        i18n.set_lang("en")
+        self.assertEqual(i18n.t("payment_title"), "Payment")
+        self.assertEqual(i18n.t("proceed_to_payment"), "Proceed to Payment")
+
 
 if __name__ == "__main__":
     unittest.main()

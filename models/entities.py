@@ -1,4 +1,5 @@
 import datetime
+from typing import Optional
 
 
 ROOM_DESCRIPTIONS = {
@@ -137,9 +138,11 @@ class Reservation:
         guests_count: int,
         nights: int,
         price_per_night: float = 0.0,
-        total_price: float = None,
+        total_price: Optional[float] = None,
         status: str = "active",
         branch_id: str = DEFAULT_BRANCH_ID,
+        payment_method: str = "Pay at Hotel",
+        payment_status: str = "Pay at Hotel",
     ):
         self.reservation_id = reservation_id
         self.branch_id = branch_id
@@ -158,6 +161,8 @@ class Reservation:
         if self.price_per_night == 0.0 and self.total_price > 0:
             self.price_per_night = round(self.total_price / self.nights, 2)
         self.status = status
+        self.payment_method = payment_method
+        self.payment_status = payment_status
 
     def cancel(self):
         self.status = "cancelled"
@@ -175,6 +180,8 @@ class Reservation:
             "total_price": round(self.total_price, 2),
             "status": self.status,
             "branch": self.branch_id,
+            "payment_method": self.payment_method,
+            "payment_status": self.payment_status,
         }
 
     @classmethod
@@ -216,4 +223,6 @@ class Reservation:
             total_price=total_price,
             status=status,
             branch_id=data.get("branch") or DEFAULT_BRANCH_ID,
+            payment_method=data.get("payment_method", "Pay at Hotel"),
+            payment_status=data.get("payment_status", "Pay at Hotel"),
         )

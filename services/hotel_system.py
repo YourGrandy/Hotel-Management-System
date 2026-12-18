@@ -156,6 +156,8 @@ class HotelSystem:
         checkout,
         guests_count,
         branch_id=DEFAULT_BRANCH_ID,
+        payment_method="Pay at Hotel",
+        payment_status="Pay at Hotel",
     ):
         today = datetime.date.today()
         if checkin < today:
@@ -201,6 +203,8 @@ class HotelSystem:
             total_price=total_price,
             status="active",
             branch_id=branch_id,
+            payment_method=payment_method,
+            payment_status=payment_status,
         )
 
         reservations.append(new_reservation.to_dict())

@@ -13,6 +13,7 @@ from models.entities import DEFAULT_BRANCH_ID
 from services import gmaps, i18n, pricing as pricing_svc
 from . import theme
 from .widgets import label, entry, button, text, scale_of
+from .payment import PaymentDialog
 from .receipt_dialog import show_receipt_dialog
 from .topbar_controls import create_lang_currency_bar
 
@@ -1559,16 +1560,7 @@ class CustomerPanel(ctk.CTkFrame):
                 return
 
             try:
-                new_reservation = self.hotel.create_reservation(
-                    room=room,
-                    guest_name=guest_name,
-                    guest_email=guest_email,
-                    guest_phone=guest_phone,
-                    checkin=checkin,
-                    checkout=checkout,
-                    guests_count=guests_count,
-                    branch_id=branch.id
-                )
+                self.hotel.validate_guest_details(guest_name, guest_email, guest_phone)
             except ValueError as err:
                 messagebox.showwarning(
                     i18n.t("invalid_reservation"),
@@ -1577,11 +1569,53 @@ class CustomerPanel(ctk.CTkFrame):
                 )
                 return
 
-            dialog.destroy()
-            self.check_availability()
-            self.lookup_entry.delete(0, "end")
-            self.lookup_entry.insert(0, new_reservation.reservation_id)
-            show_receipt_dialog(self, new_reservation, branch=branch)
+            dialog.grab_release()
+            dialog.withdraw()
+
+            def confirm_payment(payment_method, payment_status):
+                try:
+                    new_reservation = self.hotel.create_reservation(
+                        room=room,
+                        guest_name=guest_name,
+                        guest_email=guest_email,
+                        guest_phone=guest_phone,
+                        checkin=checkin,
+                        checkout=checkout,
+                        guests_count=guests_count,
+                        branch_id=branch.id,
+                        payment_method=payment_method,
+                        payment_status=payment_status,
+                    )
+                except ValueError as err:
+                    messagebox.showwarning(
+                        i18n.t("invalid_reservation"),
+                        i18n.translate(str(err)),
+                        parent=payment_dialog,
+                    )
+                    return False
+
+                dialog.destroy()
+                self.check_availability()
+                self.lookup_entry.delete(0, "end")
+                self.lookup_entry.insert(0, new_reservation.reservation_id)
+                self.after(
+                    0,
+                    lambda: show_receipt_dialog(self, new_reservation, branch=branch),
+                )
+                return True
+
+            payment_dialog = PaymentDialog(
+                self.winfo_toplevel(),
+                hotel_name=f"LoftHouse {branch.city}",
+                room_name=i18n.translate(room.name),
+                room_id=room.id,
+                checkin=checkin.isoformat(),
+                checkout=checkout.isoformat(),
+                guests_count=guests_count,
+                total=i18n.format_price(total_price, branch),
+                on_confirm=confirm_payment,
+                on_back=lambda: self._restore_booking_dialog(dialog, name_entry),
+            )
 
         for field in (name_entry, email_entry, phone_entry):
             field.bind("<Return>", submit_booking)
@@ -1603,7 +1637,7 @@ class CustomerPanel(ctk.CTkFrame):
 
         button(
             btn_row,
-            text="Confirm Booking",
+            text=i18n.t("proceed_to_payment"),
             width=200,
             height=40,
             corner_radius=20,
@@ -1611,6 +1645,12 @@ class CustomerPanel(ctk.CTkFrame):
             kind="gold",
             command=submit_booking
         ).pack(side="right")
+
+    @staticmethod
+    def _restore_booking_dialog(dialog, name_entry):
+        dialog.deiconify()
+        dialog.grab_set()
+        name_entry.focus_set()
 
     # ---------- my reservation ----------
 
