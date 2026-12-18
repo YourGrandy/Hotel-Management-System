@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import datetime
+import sys
+import time
 import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox, ttk
@@ -25,6 +27,9 @@ MAP_LAT_BOTTOM = -58.0
 # Layout sizes in logical pixels (CustomTkinter multiplies them by the screen scaling)
 MAX_CONTENT_WIDTH = 1140
 SIDE_PADDING = 32
+MAX_WHEEL_STEP = 180
+SCROLL_FRAME_INTERVAL_MS = 16
+WHEEL_DEDUP_SECONDS = 0.05
 HERO_HEIGHT = 430
 BAR_HEIGHT = 124
 BAR_MARGIN = 48          # the booking bar is narrower than the hero, as in the reference design
@@ -80,6 +85,17 @@ def type_key(room):
     return "".join(ch for ch in str(room.name).lower() if ch.isalnum()) or f"room_{room.id}"
 
 
+class DirectScrollableFrame(ctk.CTkScrollableFrame):
+    def bind_all(self, sequence=None, func=None, add=None):
+        if (
+            sys.platform.startswith("win")
+            and sequence == "<MouseWheel>"
+            and getattr(func, "__func__", None) is ctk.CTkScrollableFrame._mouse_wheel_all
+        ):
+            return None
+        return super().bind_all(sequence, func, add)
+
+
 class CustomerPanel(ctk.CTkFrame):
     """One scrolling page: navigation, hero with booking bar, room types, map of hotels,
     guest reviews, reservation lookup, footer. Prices and photos follow the chosen hotel (branch)."""
@@ -98,6 +114,11 @@ class CustomerPanel(ctk.CTkFrame):
         self._room_columns = 0
         self._story_columns = 0
         self._jobs = {}  # delayed redraws, one per name
+        self._scroll_bindings = []
+        self._scroll_target_y = None
+        self._scroll_accumulator = 0.0
+        self._scroll_after_id = None
+        self._last_touchpad_scroll_at = None
         self._hero_photo = self._load_hero_photo()
         self._hero_image = None  # Tkinter forgets images that are not referenced
         self._map_photo = Image.open(WORLD_MAP).convert("RGBA") if WORLD_MAP.exists() else None
@@ -115,7 +136,7 @@ class CustomerPanel(ctk.CTkFrame):
         self._setup_date_style()
 
         self.create_nav()
-        self.page = ctk.CTkScrollableFrame(
+        self.page = DirectScrollableFrame(
             master=self,
             fg_color=theme.BG,
             corner_radius=0,
@@ -123,6 +144,22 @@ class CustomerPanel(ctk.CTkFrame):
             scrollbar_button_hover_color=theme.MUTED
         )
         self.page.pack(fill="both", expand=True)
+        if sys.platform.startswith("win"):
+            self._scroll_bindings.append((
+                "<MouseWheel>",
+                self.page.bind_all("<MouseWheel>", self._on_page_mousewheel, add="+"),
+            ))
+            try:
+                self._scroll_bindings.append((
+                    "<TouchpadScroll>",
+                    self.page.bind_all(
+                        "<TouchpadScroll>",
+                        lambda event: self._on_page_mousewheel(event, touchpad=True),
+                        add="+",
+                    ),
+                ))
+            except tk.TclError:
+                pass
 
         self.create_hero()
         self.create_rooms_section()
@@ -156,6 +193,14 @@ class CustomerPanel(ctk.CTkFrame):
 
         self._jobs[name] = self.after(delay, run)
 
+    def destroy(self):
+        for sequence, binding_id in self._scroll_bindings:
+            if binding_id:
+                self._root()._unbind(("bind", "all", sequence), binding_id)
+        self._scroll_bindings.clear()
+        self._stop_page_scroll_animation()
+        super().destroy()
+
     def _section_header(self, parent, caption, title, subtitle=""):
         label(parent, text=caption, size=theme.TEXT_SMALL, color=theme.GOLD, serif=True).pack()
         label(parent, text=title, size=theme.TEXT_SECTION, serif=True).pack(pady=(6, 0))
@@ -182,11 +227,109 @@ class CustomerPanel(ctk.CTkFrame):
                       border_width=1, border_color=theme.GOLD, command=command)
 
     def scroll_to(self, section):
+        self._stop_page_scroll_animation()
         self.page.update_idletasks()
         total_height = self.page.winfo_height()
         if total_height > 0:
             # _parent_canvas is the canvas CTkScrollableFrame scrolls; it has no public scroll method
             self.page._parent_canvas.yview_moveto(section.winfo_y() / total_height)
+
+    def _stop_page_scroll_animation(self):
+        if self._scroll_after_id is not None:
+            self.page._parent_canvas.after_cancel(self._scroll_after_id)
+            self._scroll_after_id = None
+        self._scroll_target_y = None
+        self._scroll_accumulator = 0.0
+
+    def _on_page_mousewheel(self, event, touchpad=False):
+        if not self.page._check_if_valid_scroll(event.widget):
+            return
+
+        if touchpad:
+            delta_y = getattr(event, "dy", None)
+            if delta_y is None:
+                delta_y = int(event.delta) & 0xFFFF
+                if delta_y >= 0x8000:
+                    delta_y -= 0x10000
+            delta = float(delta_y)
+            if delta == 0:
+                return "break"
+            self._last_touchpad_scroll_at = time.monotonic()
+        else:
+            if (
+                self._last_touchpad_scroll_at is not None
+                and time.monotonic() - self._last_touchpad_scroll_at
+                < WHEEL_DEDUP_SECONDS
+            ):
+                return "break"
+            delta = float(event.delta)
+            if delta == 0:
+                return "break"
+
+        canvas = self.page._parent_canvas
+        region = canvas.bbox("all")
+        if region is None:
+            return "break"
+
+        content_height = region[3] - region[1]
+        viewport_height = canvas.winfo_height()
+        max_offset = max(0, content_height - viewport_height)
+        if content_height <= 0 or max_offset == 0:
+            return "break"
+
+        current_top = canvas.yview()[0]
+        current_y = (
+            self._scroll_target_y
+            if self._scroll_target_y is not None
+            else current_top * content_height + self._scroll_accumulator
+        )
+        delta = min(max(delta, -MAX_WHEEL_STEP), MAX_WHEEL_STEP)
+        requested_y = current_y - delta
+
+        self._scroll_target_y = min(max(requested_y, 0), max_offset)
+        if self._scroll_target_y != requested_y:
+            self._scroll_accumulator = 0.0
+        if self._scroll_after_id is None:
+            self._scroll_after_id = canvas.after(
+                SCROLL_FRAME_INTERVAL_MS, self._animate_page_scroll
+            )
+        return "break"
+
+    def _animate_page_scroll(self):
+        self._scroll_after_id = None
+        if self._scroll_target_y is None:
+            return
+
+        canvas = self.page._parent_canvas
+        region = canvas.bbox("all")
+        if region is None:
+            self._scroll_target_y = None
+            return
+
+        content_height = region[3] - region[1]
+        if content_height <= 0:
+            self._scroll_target_y = None
+            return
+
+        max_offset = max(0, content_height - canvas.winfo_height())
+        target_y = min(max(self._scroll_target_y, 0), max_offset)
+        current_y = canvas.yview()[0] * content_height
+        distance = target_y - current_y
+
+        if abs(distance) <= 3:
+            canvas.yview_moveto(target_y / content_height)
+            actual_y = canvas.yview()[0] * content_height
+            self._scroll_accumulator = target_y - actual_y
+            if target_y <= 0 or target_y >= max_offset:
+                self._scroll_accumulator = 0.0
+            self._scroll_target_y = None
+            return
+
+        next_y = current_y + distance * 0.28
+        canvas.yview_moveto(next_y / content_height)
+        self._scroll_after_id = canvas.after(
+            SCROLL_FRAME_INTERVAL_MS, self._animate_page_scroll
+        )
 
     # ---------- styles and images ----------
 
