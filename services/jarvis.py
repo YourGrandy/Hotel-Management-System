@@ -43,6 +43,7 @@ GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite"
 GROQ_MODEL = "openai/gpt-oss-20b"
 GEMINI_TIMEOUT_SECONDS = 15
 GEMINI_HISTORY_MESSAGES = 8
+LIVE_CONTEXT_ROOM_NUMBER_LIMIT = 5
 
 # Standart SpeechRecognition kütüphanesinin kullandığı genel Google Web Speech v2 uç noktası (ek paket gerekmez)
 _GOOGLE_STT_KEY = "AIzaSyBOti4mM-6x9WDnZIjIeyEU21" + "OpBXqWBgw"
@@ -903,13 +904,102 @@ class JarvisAssistant:
         self.last_speech = speech_text if speech_text is not None else display_text
         return display_text, action
 
-    def _jarvis_system_instruction(self) -> str:
+    def _build_live_hotel_context(self, user_text: str) -> str:
+        query = _tr_lower(user_text)
+        checkin, checkout, dates_explicit = self._extract_dates(query)
+        if not dates_explicit:
+            context = getattr(self, "context", {})
+            saved_checkin = context.get("last_checkin")
+            saved_checkout = context.get("last_checkout")
+            try:
+                if isinstance(saved_checkin, str):
+                    saved_checkin = datetime.date.fromisoformat(saved_checkin)
+                if isinstance(saved_checkout, str):
+                    saved_checkout = datetime.date.fromisoformat(saved_checkout)
+            except ValueError:
+                saved_checkin = saved_checkout = None
+
+            if (
+                isinstance(saved_checkin, datetime.date)
+                and isinstance(saved_checkout, datetime.date)
+                and saved_checkin >= datetime.date.today()
+                and saved_checkout > saved_checkin
+            ):
+                checkin, checkout = saved_checkin, saved_checkout
+
+        nights = (checkout - checkin).days
+        lines = [
+            f"Availability: {checkin.isoformat()} to {checkout.isoformat()} "
+            f"({nights} night{'s' if nights != 1 else ''}); prices are average per night."
+        ]
+        branches = self.hotel.load_branches()
+        if not branches:
+            return "\n".join((*lines, "No hotel branches are listed."))
+
+        for branch in branches:
+            name = getattr(branch, "name", None) or f"LoftHouse {branch.city}"
+            location = ", ".join(
+                value for value in (branch.city, branch.country) if value
+            )
+            description = f"- {name} ({location})"
+            address = getattr(branch, "address", "")
+            if address:
+                description += f"; address: {address}"
+            latitude = getattr(branch, "latitude", None)
+            longitude = getattr(branch, "longitude", None)
+            if latitude and longitude:
+                description += f"; coordinates: {latitude}, {longitude}"
+            lines.append(description)
+
+            available_rooms = [
+                room
+                for room, available in self.hotel.get_rooms_with_availability(
+                    checkin, checkout, branch.id
+                )
+                if available
+            ]
+            if not available_rooms:
+                lines.append("  No rooms available for these dates.")
+                continue
+
+            grouped_rooms = defaultdict(list)
+            for room in available_rooms:
+                quote = self.hotel.calculate_stay_price(
+                    room.price, checkin, checkout
+                )
+                nightly_price = self._fmt(quote["avg_nightly"], branch)
+                key = (room.name, room.capacity, nightly_price)
+                grouped_rooms[key].append(room.id)
+
+            for (room_type, capacity, nightly_price), room_ids in grouped_rooms.items():
+                shown_ids = ", ".join(
+                    f"#{room_id}"
+                    for room_id in room_ids[:LIVE_CONTEXT_ROOM_NUMBER_LIMIT]
+                )
+                remaining = len(room_ids) - LIVE_CONTEXT_ROOM_NUMBER_LIMIT
+                if remaining > 0:
+                    shown_ids += f", and {remaining} more"
+                lines.append(
+                    f"  {room_type} (capacity {capacity}): "
+                    f"{len(room_ids)} available; rooms {shown_ids}; "
+                    f"{nightly_price} average per night."
+                )
+
+        return "\n".join(lines)
+
+    def _jarvis_system_instruction(self, user_text: str) -> str:
         language = "Turkish" if i18n.get_lang() == "tr" else "English"
         return (
             "You are Jarvis, the conversational assistant for the LoftHouse hotel app. "
             f"Reply briefly, naturally, and helpfully in {language}. "
+            "Do not use Markdown formatting; respond in plain text without bold or italics. "
             "Do not claim to perform bookings or change hotel data; local commands handle those actions. "
-            "Do not invent live availability, prices, or hotel policies; say when you are unsure."
+            "For hotel facts, use only the live data below; never invent branches, rooms, "
+            "availability, prices, or policies. If a requested location or feature is not "
+            "listed, say so and suggest the nearest listed branch only when its proximity "
+            "can be determined from the provided locations; do not guess.\n\n"
+            "Live hotel data:\n"
+            f"{self._build_live_hotel_context(user_text)}"
         )
 
     def _gemini_response(self, user_text: str) -> str | None:
@@ -924,14 +1014,14 @@ class JarvisAssistant:
         return self._groq_response(user_text)
 
     def _gemini_api_response(self, user_text: str, api_key: str) -> str | None:
-        system_instruction = self._jarvis_system_instruction()
+        system_instruction = self._jarvis_system_instruction(user_text)
         with self._gemini_lock:
             contents = self._gemini_history[-GEMINI_HISTORY_MESSAGES:]
             contents.append({"role": "user", "parts": [{"text": user_text}]})
             request_body = json.dumps({
                 "systemInstruction": {"parts": [{"text": system_instruction}]},
                 "contents": contents,
-                "generationConfig": {"maxOutputTokens": 180},
+                "generationConfig": {"maxOutputTokens": 360},
             }).encode("utf-8")
             for model in (GEMINI_MODEL, GEMINI_FALLBACK_MODEL):
                 request = urllib.request.Request(
@@ -1067,7 +1157,7 @@ class JarvisAssistant:
         with self._gemini_lock:
             messages = [{
                 "role": "system",
-                "content": self._jarvis_system_instruction(),
+                "content": self._jarvis_system_instruction(user_text),
             }]
             for entry in self._gemini_history[-GEMINI_HISTORY_MESSAGES:]:
                 if not isinstance(entry, dict):
@@ -1088,7 +1178,7 @@ class JarvisAssistant:
             request_body = json.dumps({
                 "model": GROQ_MODEL,
                 "messages": messages,
-                "max_completion_tokens": 180,
+                "max_completion_tokens": 360,
             }).encode("utf-8")
             request = urllib.request.Request(
                 "https://api.groq.com/openai/v1/chat/completions",

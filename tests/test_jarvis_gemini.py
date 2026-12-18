@@ -9,7 +9,9 @@ from unittest.mock import Mock, patch
 from urllib.error import HTTPError, URLError
 
 from gui.jarvis_widget import JarvisOverlay
+from models.entities import Branch, Room
 from services import i18n
+from services import pricing as pricing_svc
 from services.jarvis import GEMINI_FALLBACK_MODEL, GEMINI_MODEL, JarvisAssistant
 
 
@@ -30,20 +32,62 @@ class FakeResponse:
 class FakeHotel:
     page = None
 
+    def __init__(self):
+        self.branches = [
+            Branch(
+                "turkey", "Türkiye", "Istanbul", "T4 Campus, Istanbul", "",
+                "TRY", "₺", 35.5, 0, 40.95, 29.13,
+            ),
+            Branch(
+                "germany", "Germany", "Berlin", "Central Street, Berlin", "",
+                "EUR", "€", 0.86, 2, 52.52, 13.4,
+            ),
+        ]
+        self.rooms = [
+            Room(101, "Single", 60, 1),
+            Room(201, "Double", 95, 2),
+            Room(301, "Family", 150, 4),
+        ]
+        self.available_room_ids = {"turkey": {101, 301}, "germany": set()}
+        self.availability_requests = []
+
+    def get_branch(self, branch_id):
+        return next(
+            (branch for branch in self.branches if branch.id == branch_id),
+            self.branches[0],
+        )
+
+    def load_branches(self):
+        return self.branches
+
+    def get_rooms_with_availability(self, checkin, checkout, branch_id):
+        self.availability_requests.append((checkin, checkout, branch_id))
+        available_ids = self.available_room_ids.get(branch_id, set())
+        return [
+            (room, room.id in available_ids)
+            for room in self.rooms
+        ]
+
     @staticmethod
-    def get_branch(_branch_id):
-        return SimpleNamespace(id="turkey")
+    def calculate_stay_price(base_price, checkin, checkout):
+        return pricing_svc.calculate_stay_price(base_price, checkin, checkout)
 
 
 class GeminiTests(unittest.TestCase):
     def setUp(self):
         self.original_language = i18n.get_lang()
+        self.original_currency = i18n.get_currency()
+        i18n.set_currency("BRANCH")
         self.assistant = object.__new__(JarvisAssistant)
+        self.assistant.hotel = FakeHotel()
+        self.assistant.context = {}
+        self.assistant.last_speech = ""
         self.assistant._gemini_history = []
         self.assistant._gemini_lock = threading.Lock()
 
     def tearDown(self):
         i18n.set_lang(self.original_language)
+        i18n.set_currency(self.original_currency)
 
     def test_request_uses_key_language_and_recent_conversation(self):
         responses = [
@@ -58,16 +102,44 @@ class GeminiTests(unittest.TestCase):
             patch("services.jarvis.urllib.request.urlopen", side_effect=responses) as urlopen,
         ):
             i18n.set_lang("tr")
-            self.assertEqual(self.assistant._gemini_response("Merhaba"), "Merhaba!")
+            self.assertEqual(
+                self.assistant._gemini_response(
+                    "Merhaba, 2026-11-18 to 2026-11-19"
+                ),
+                "Merhaba!",
+            )
             first_request = urlopen.call_args_list[0].args[0]
             first_body = json.loads(first_request.data.decode("utf-8"))
             self.assertEqual(first_request.get_header("X-goog-api-key"), "test-key")
-            self.assertIn("Turkish", first_body["systemInstruction"]["parts"][0]["text"])
+            self.assertEqual(
+                first_body["generationConfig"]["maxOutputTokens"],
+                360,
+            )
+            first_prompt = first_body["systemInstruction"]["parts"][0]["text"]
+            self.assertIn("Turkish", first_prompt)
+            self.assertIn("Do not use Markdown formatting", first_prompt)
+            self.assertIn("plain text", first_prompt)
+            self.assertIn("Istanbul", first_prompt)
+            self.assertIn("T4 Campus", first_prompt)
+            self.assertIn("#101", first_prompt)
+            self.assertIn("capacity 1", first_prompt)
+            self.assertIn("₺1,917", first_prompt)
+            self.assertIn("Berlin", first_prompt)
+            self.assertIn("No rooms available", first_prompt)
+
+            self.assistant.hotel.available_room_ids["turkey"].add(201)
 
             i18n.set_lang("en")
-            self.assertEqual(self.assistant._gemini_response("How are you?"), "Hello!")
+            self.assertEqual(
+                self.assistant._gemini_response(
+                    "How are you? 2026-11-18 to 2026-11-19"
+                ),
+                "Hello!",
+            )
             second_body = json.loads(urlopen.call_args_list[1].args[0].data.decode("utf-8"))
-            self.assertIn("English", second_body["systemInstruction"]["parts"][0]["text"])
+            second_prompt = second_body["systemInstruction"]["parts"][0]["text"]
+            self.assertIn("English", second_prompt)
+            self.assertIn("#201", second_prompt)
             self.assertEqual(
                 [item["role"] for item in second_body["contents"]],
                 ["user", "model", "user"],
@@ -101,7 +173,9 @@ class GeminiTests(unittest.TestCase):
             ) as urlopen,
         ):
             self.assertEqual(
-                self.assistant._gemini_response("Yeni soru"),
+                self.assistant._gemini_response(
+                    "Yeni soru 2026-11-18 to 2026-11-19"
+                ),
                 "Groq yanıtı",
             )
 
@@ -116,13 +190,37 @@ class GeminiTests(unittest.TestCase):
         )
         body = json.loads(request.data.decode("utf-8"))
         self.assertEqual(body["model"], "openai/gpt-oss-20b")
+        self.assertEqual(body["max_completion_tokens"], 360)
         self.assertEqual(
             [message["role"] for message in body["messages"]],
             ["system", "user", "assistant", "user"],
         )
-        self.assertIn("Turkish", body["messages"][0]["content"])
+        system_prompt = body["messages"][0]["content"]
+        self.assertIn("Turkish", system_prompt)
+        self.assertIn("Do not use Markdown formatting", system_prompt)
+        self.assertIn("Istanbul", system_prompt)
+        self.assertIn("#101", system_prompt)
+        self.assertIn("₺1,917", system_prompt)
+        self.assertIn("Berlin", system_prompt)
+        self.assertIn("No rooms available", system_prompt)
         self.assertEqual(body["messages"][1]["content"], "Önceki soru")
         self.assertEqual(body["messages"][2]["content"], "Önceki cevap")
+
+    def test_live_context_limits_room_number_examples(self):
+        self.assistant.hotel.rooms = [
+            Room(room_id, "Single", 60, 1)
+            for room_id in range(100, 200)
+        ]
+        self.assistant.hotel.available_room_ids["turkey"] = set(range(100, 200))
+
+        context = self.assistant._build_live_hotel_context(
+            "2026-11-18 to 2026-11-19"
+        )
+
+        self.assertIn("100 available", context)
+        self.assertIn("#104", context)
+        self.assertIn("and 95 more", context)
+        self.assertNotIn("#105", context)
 
     def test_gemini_failure_uses_groq_after_gemini_fallback_model(self):
         self.assistant._gemini_history = [
