@@ -44,13 +44,7 @@ CARD_IMAGE_HEIGHT = 170
 STORY_WIDTH = 352
 
 DATE_STYLE = "Loft.DateEntry"
-STATUS_COLORS = {
-    "active": theme.GOLD,
-    "checked_in": "#3B82F6",
-    "checked_out": "#22C55E",
-    "completed": "#22C55E",
-    "cancelled": theme.RED,
-}
+STATUS_COLORS = theme.RESERVATION_STATUS_COLORS
 
 # sample guest reviews for the testimonials section
 TESTIMONIALS = [

@@ -57,10 +57,14 @@ class TranslationTests(unittest.TestCase):
         i18n.set_lang("tr")
         self.assertEqual(i18n.t("payment_title"), "Ödeme")
         self.assertEqual(i18n.t("proceed_to_payment"), "Ödemeye Geç")
+        self.assertEqual(i18n.t("completed"), "Tamamlandı")
+        self.assertEqual(i18n.status_label("completed"), "TAMAMLANDI")
 
         i18n.set_lang("en")
         self.assertEqual(i18n.t("payment_title"), "Payment")
         self.assertEqual(i18n.t("proceed_to_payment"), "Proceed to Payment")
+        self.assertEqual(i18n.t("completed"), "Completed")
+        self.assertEqual(i18n.status_label("completed"), "COMPLETED")
 
 
 if __name__ == "__main__":

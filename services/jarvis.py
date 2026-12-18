@@ -1484,7 +1484,8 @@ class JarvisAssistant:
                 f"({occupancy['occupied']} of {occupancy['total']} rooms occupied; "
                 f"{occupancy['free']} free).\n"
                 f"Active reservations: {stats['active']} · Checked in: {stats['checked_in']} · "
-                f"Checked out: {stats['checked_out']} · Cancelled: {stats['cancelled']}.\n"
+                f"Checked out: {stats['checked_out']} · Completed: {stats['completed']} · "
+                f"Cancelled: {stats['cancelled']}.\n"
                 f"Revenue: {self._fmt(stats['revenue'])} · Average rating: {stats['avg_rating']:.1f} ★ · "
                 f"Open support tickets: {stats['open_tickets']}."
             )
@@ -2212,7 +2213,9 @@ class JarvisAssistant:
             return self._reply(
                 f"{day.isoformat()} itibarıyla doluluk oranı %{occ['rate']}: "
                 f"{occ['total']} odanın {occ['occupied']} tanesi dolu, {occ['free']} tanesi boş.\n"
-                f"Aktif: {stats['active']} (Check-in: {stats['checked_in']}) · Çıkış: {stats['checked_out']} · İptal: {stats['cancelled']} · VIP: {vip_count}\n"
+                f"Aktif: {stats['active']} (Check-in: {stats['checked_in']}) · "
+                f"Çıkış: {stats['checked_out']} · Tamamlandı: {stats['completed']} · "
+                f"İptal: {stats['cancelled']} · VIP: {vip_count}\n"
                 f"Toplam gelir: {self._fmt(stats['revenue'])} · Ortalama puan: {stats['avg_rating']:.1f} ★ · Açık destek: {stats['open_tickets']}",
                 "Güncel doluluk oranını ve otel istatistiklerini ekrana getirdim.",
             )

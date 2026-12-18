@@ -205,9 +205,13 @@ class Reservation:
         price_per_night = float(data.get("price_per_night") or data.get("price") or 0.0)
         total_price = float(data["total_price"]) if data.get("total_price") is not None else None
 
-        status = str(data.get("status", "active")).lower()
-        # a stay is over once its check-out day arrives (ISO date strings compare like dates)
-        if status == "active" and str(check_out)[:10] <= datetime.date.today().isoformat():
+        status = str(data.get("status") or "active").strip().lower()
+        try:
+            checkout_date = datetime.date.fromisoformat(str(check_out)[:10])
+        except ValueError:
+            checkout_date = None
+        # A stay is complete once its check-out day arrives.
+        if status != "cancelled" and checkout_date and checkout_date <= datetime.date.today():
             status = "completed"
 
         return cls(

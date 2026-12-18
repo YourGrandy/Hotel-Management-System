@@ -58,9 +58,23 @@ class HotelSystem:
             for idx, raw in enumerate(raw_rooms, start=1)
         ]
 
+    def _load_reservations_from_records(self, raw_reservations):
+        reservations = []
+        status_changed = False
+        for raw in raw_reservations:
+            reservation = Reservation.from_dict(raw)
+            stored_status = str(raw.get("status") or "active").strip().lower()
+            if reservation.status != stored_status:
+                raw["status"] = reservation.status
+                status_changed = True
+            reservations.append(reservation)
+
+        if status_changed:
+            self.storage.save_reservations(raw_reservations)
+        return reservations
+
     def load_reservations(self):
-        raw_reservations = self.storage.load_reservations()
-        return [Reservation.from_dict(raw) for raw in raw_reservations]
+        return self._load_reservations_from_records(self.storage.load_reservations())
 
     def load_branches(self):
         return [Branch.from_dict(raw) for raw in self.storage.load_branches()]
@@ -87,13 +101,13 @@ class HotelSystem:
         raw_reservations = (
             preloaded_reservations
             if preloaded_reservations is not None
-            else self.storage.load_reservations()
+            else self.load_reservations()
         )
         for raw in raw_reservations:
-            res = Reservation.from_dict(raw)
+            res = raw if isinstance(raw, Reservation) else Reservation.from_dict(raw)
             if ignore_reservation_id and res.reservation_id == ignore_reservation_id:
                 continue
-            if res.status in ("cancelled", "checked_out"):
+            if res.status in ("cancelled", "checked_out", "completed"):
                 continue
             if res.branch_id != branch_id:
                 continue
@@ -111,7 +125,7 @@ class HotelSystem:
 
     def get_rooms_with_availability(self, checkin, checkout, branch_id=DEFAULT_BRANCH_ID):
         rooms = self.load_rooms()
-        raw_reservations = self.storage.load_reservations()
+        reservations = self.load_reservations()
         return [
             (
                 room,
@@ -119,7 +133,7 @@ class HotelSystem:
                     room.id,
                     checkin,
                     checkout,
-                    preloaded_reservations=raw_reservations,
+                    preloaded_reservations=reservations,
                     branch_id=branch_id,
                 ),
             )
@@ -170,12 +184,17 @@ class HotelSystem:
         self.validate_guest_details(guest_name, guest_email, guest_phone)
 
         reservations = self.storage.load_reservations()
+        loaded_reservations = self._load_reservations_from_records(reservations)
         if not self.is_room_available(
-            room.id, checkin, checkout, preloaded_reservations=reservations, branch_id=branch_id
+            room.id,
+            checkin,
+            checkout,
+            preloaded_reservations=loaded_reservations,
+            branch_id=branch_id,
         ):
             raise ValueError(f"Room #{room.id} is already booked for the selected dates.")
 
-        existing_ids = {Reservation.from_dict(raw).reservation_id for raw in reservations}
+        existing_ids = {reservation.reservation_id for reservation in loaded_reservations}
         reservation_id = f"LH-{uuid.uuid4().hex[:6].upper()}"
         while reservation_id in existing_ids:
             reservation_id = f"LH-{uuid.uuid4().hex[:6].upper()}"
@@ -223,11 +242,10 @@ class HotelSystem:
             return []
 
         query_digits = "".join(ch for ch in q if ch.isdigit())
-        raw_reservations = self.storage.load_reservations()
+        reservations = self.load_reservations()
         matches = []
 
-        for raw in raw_reservations:
-            res_obj = Reservation.from_dict(raw)
+        for res_obj in reservations:
             res_code = str(res_obj.reservation_id).strip().lower()
             res_email = str(res_obj.guest.email).strip().lower()
             res_name = str(res_obj.guest.full_name).strip().lower()
@@ -545,7 +563,8 @@ class HotelSystem:
             "total_reservations": len(everything),
             "active": sum(1 for r in everything if r.status in ("active", "checked_in")),
             "checked_in": sum(1 for r in everything if r.status == "checked_in"),
-            "checked_out": sum(1 for r in everything if r.status in ("checked_out", "completed")),
+            "checked_out": sum(1 for r in everything if r.status == "checked_out"),
+            "completed": sum(1 for r in everything if r.status == "completed"),
             "cancelled": len(everything) - len(paid),
             "guests": sum(r.guests_count for r in paid),
             "revenue": round(sum(r.total_price for r in paid), 2),

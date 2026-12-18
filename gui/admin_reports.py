@@ -82,6 +82,7 @@ class Dashboard(ctk.CTkFrame):
                     ),
                 ),
                 ("Checked-Out", stats["checked_out"]),
+                (i18n.t("completed"), stats["completed"]),
                 ("Total Revenue", i18n.format_price(stats["revenue"])),
                 (
                     "Rating / Tickets",
@@ -92,7 +93,7 @@ class Dashboard(ctk.CTkFrame):
                     ),
                 ),
             ],
-            columns=4,
+            columns=3,
         )
 
 
@@ -185,6 +186,8 @@ class Reservations(ctk.CTkFrame):
         self.search.inputs["query"].bind("<KeyRelease>", lambda _event: self.refresh())
         self.table = Table(self, self.COLUMNS, height=9)
         self.table.pack(fill="x")
+        for status, color in theme.RESERVATION_STATUS_COLORS.items():
+            self.table.tree.tag_configure(status, foreground=color)
         self.table.on_select(self.load_selected)
         self.form = Form(self, self.FIELDS, columns=4, width=180)
         self.form.pack(anchor="w", pady=10)
@@ -203,6 +206,7 @@ class Reservations(ctk.CTkFrame):
     def refresh(self):
         query = self.search.values()["query"].strip().lower()
         rows = []
+        statuses = {}
         for r in self.hotel.load_reservations():
             branch = self.hotel.get_branch(r.branch_id)
             city = branch.city if branch else r.branch_id
@@ -218,7 +222,10 @@ class Reservations(ctk.CTkFrame):
             ]
             if query in " ".join(map(str, values)).lower() + " " + r.guest.phone:
                 rows.append((r.reservation_id, values))
+                statuses[r.reservation_id] = r.status
         self.table.fill(rows)
+        for reservation_id, status in statuses.items():
+            self.table.tree.item(str(reservation_id), tags=(status,))
 
     def load_selected(self):
         number = self.table.selected()

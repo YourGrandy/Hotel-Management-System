@@ -12,6 +12,14 @@ MUTED = "#AEB4BD"
 RED = "#B4544C"
 RED_HOVER = "#97433C"
 
+RESERVATION_STATUS_COLORS = {
+    "active": GOLD,
+    "checked_in": "#3B82F6",
+    "checked_out": "#22C55E",
+    "completed": "#22C55E",
+    "cancelled": RED,
+}
+
 HEADING = "Georgia"
 BODY = "Arial"
 
