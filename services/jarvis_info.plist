@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>com.lofthouse.jarvis.mic</string>
+    <key>CFBundleName</key>
+    <string>JarvisMic</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>LoftHouse Jarvis sesli komutları dinlemek için mikrofona erişim ister.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>LoftHouse Jarvis sesli komutlarınızı metne çevirmek için konuşma tanıma izni ister.</string>
+</dict>
+</plist>

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import datetime
 import tkinter as tk
 from pathlib import Path
@@ -6,8 +8,11 @@ import customtkinter as ctk
 from PIL import Image, ImageDraw, ImageFilter, ImageOps, ImageTk
 from tkcalendar import DateEntry
 from models.entities import DEFAULT_BRANCH_ID
+from services import gmaps, i18n, pricing as pricing_svc
 from . import theme
 from .widgets import label, entry, button, text, scale_of
+from .receipt_dialog import show_receipt_dialog
+from .topbar_controls import create_lang_currency_bar
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 ASSETS_ROOMS_DIR = PROJECT_DIR / "assets" / "rooms"
@@ -31,7 +36,13 @@ CARD_IMAGE_HEIGHT = 170
 STORY_WIDTH = 352
 
 DATE_STYLE = "Loft.DateEntry"
-STATUS_COLORS = {"active": theme.GOLD, "cancelled": theme.RED}
+STATUS_COLORS = {
+    "active": theme.GOLD,
+    "checked_in": "#3B82F6",
+    "checked_out": "#22C55E",
+    "completed": "#22C55E",
+    "cancelled": theme.RED,
+}
 
 # sample guest reviews for the testimonials section
 TESTIMONIALS = [
@@ -92,6 +103,13 @@ class CustomerPanel(ctk.CTkFrame):
         self._map_photo = Image.open(WORLD_MAP).convert("RGBA") if WORLD_MAP.exists() else None
         self._map_image = None
         self._pin_images = {}
+        self._gmaps = gmaps.GoogleMapsTileProvider()
+        self._map_zoom = 2
+        self._map_center_lat = 40.0
+        self._map_center_lon = 56.0
+        self._map_layer = "roadmap"
+        self._map_drag_start = None
+        self._map_drag_moved = False
 
         ctk.set_appearance_mode("dark")
         self._setup_date_style()
@@ -291,21 +309,31 @@ class CustomerPanel(ctk.CTkFrame):
         label(self.nav_inner, text="BOUTIQUE HOTELS", size=theme.TEXT_SMALL, color=theme.MUTED).pack(
             side="left", padx=12, pady=(6, 0))
 
+        create_lang_currency_bar(self.nav_inner, on_change=self.hotel.refresh_current_page).pack(
+            side="right", padx=(18, 0)
+        )
+
         links = [
-            ("Contact", lambda: self.scroll_to(self.footer)),
-            ("My Reservation", lambda: self.scroll_to(self.manage_section)),
-            ("Destinations", lambda: self.scroll_to(self.map_section)),
-            ("Rooms", lambda: self.scroll_to(self.rooms_section)),
-            ("Home", self.go_back_to_welcome),
+            (i18n.t("nav_admin", "Admin"), lambda: self.hotel.show("admin")),
+            (i18n.t("nav_my_res", "My Reservation"), lambda: self.scroll_to(self.manage_section)),
+            (i18n.t("nav_reviews", "Reviews & Support"), lambda: self.scroll_to(self.testimonials_section)),
+            (i18n.t("nav_destinations", "Destinations"), lambda: self.scroll_to(self.map_section)),
+            (i18n.t("nav_rooms", "Rooms"), lambda: self.scroll_to(self.rooms_section)),
+            (i18n.t("nav_home", "Home"), self.go_back_to_welcome),
         ]
         for link_text, command in links:  # packed from the right, so the list is reversed
-            self._link(self.nav_inner, link_text, command).pack(side="right", padx=(28, 0))
+            self._link(self.nav_inner, link_text, command, size=14).pack(side="right", padx=(18, 0))
 
     # ---------- hotel (branch) choice ----------
 
-    def set_branch(self, branch_id):
+    def set_branch(self, branch_id, focus_map: bool = False):
         """Switch the whole page to another hotel: photos, currency, free rooms, contacts."""
         self.branch = self.branches_by_id.get(branch_id, self.branch)
+        if focus_map or self._map_zoom >= 5:
+            self._map_center_lat = self.branch.latitude
+            self._map_center_lon = self.branch.longitude
+            if focus_map and self._map_zoom < 14:
+                self._map_zoom = 15
         self._hero_photo = self._load_hero_photo()
         self._show_branch_details()
         self._schedule("hero", 10, self._draw_hero)
@@ -634,17 +662,18 @@ class CustomerPanel(ctk.CTkFrame):
         bottom_row = ctk.CTkFrame(master=content, fg_color="transparent")
         bottom_row.pack(side="bottom", fill="x", pady=(14, 0))
 
+        quote = self.hotel.calculate_stay_price(room.price, checkin, checkout)
         total_box = ctk.CTkFrame(master=bottom_row, fg_color="transparent")
         total_box.pack(side="left")
         label(total_box, text=f"Total, {plural(nights, 'night')}", size=theme.TEXT_SMALL,
               color=theme.MUTED).pack(anchor="w")
-        label(total_box, text=self.branch.format_price(room.price * nights), size=theme.TEXT_LEAD,
+        label(total_box, text=i18n.format_price(quote["total"], self.branch), size=theme.TEXT_LEAD,
               color=theme.GOLD, weight="bold").pack(anchor="w")
 
         if available:
             button(
                 bottom_row,
-                text="Reserve",
+                text=i18n.t("reserve", "Reserve"),
                 width=104,
                 height=38,
                 corner_radius=19,
@@ -655,7 +684,7 @@ class CustomerPanel(ctk.CTkFrame):
         else:
             sold_out = button(
                 bottom_row,
-                text="Sold Out",
+                text=i18n.t("sold_out", "Sold Out"),
                 width=104,
                 height=38,
                 corner_radius=19,
@@ -671,9 +700,18 @@ class CustomerPanel(ctk.CTkFrame):
         label(content, text=room.name, size=theme.TEXT_TITLE, serif=True).pack(anchor="w")
         price_row = ctk.CTkFrame(master=content, fg_color="transparent")
         price_row.pack(anchor="w", pady=(4, 0))
-        label(price_row, text=self.branch.format_price(room.price), size=theme.TEXT_LEAD,
+        label(price_row, text=i18n.format_price(quote["avg_nightly"], self.branch), size=theme.TEXT_LEAD,
               color=theme.GOLD, weight="bold").pack(side="left")
-        label(price_row, text=" / night", size=theme.TEXT_SMALL, color=theme.MUTED).pack(side="left", pady=(3, 0))
+        label(price_row, text=i18n.t("per_night", " / night"), size=theme.TEXT_SMALL, color=theme.MUTED).pack(side="left", pady=(3, 0))
+
+        if quote["tags"]:
+            label(
+                content,
+                text=pricing_svc.format_pricing_tags(quote["tags"]),
+                size=10,
+                color=theme.GOLD,
+                weight="bold"
+            ).pack(anchor="w", pady=(2, 0))
 
         availability = f"{free_count} left" if available else "fully booked"
         label(
@@ -692,79 +730,268 @@ class CustomerPanel(ctk.CTkFrame):
         ).pack(anchor="w", pady=(10, 0))
         return card
 
-    # ---------- map of hotels ----------
+    # ---------- map of hotels (Google Maps integrated + zoom/pan) ----------
 
     def create_map_section(self):
         self.map_section = ctk.CTkFrame(master=self.page, fg_color="transparent")
         self.map_section.pack(fill="x", padx=SIDE_PADDING, pady=(88, 0))
 
         self._section_header(
-            self.map_section, "OUR DESTINATIONS", "LoftHouse Around the World",
-            "Choose a hotel on the map: photos, prices and free rooms follow your choice."
+            self.map_section, "OUR DESTINATIONS · GOOGLE MAPS", "LoftHouse Around the World",
+            "Haritayı yakınlaştırıp sürükleyebilir, uydu görünümüne geçebilir veya Google Maps'te yol tarifi alabilirsiniz."
         )
 
         panel = ctk.CTkFrame(master=self.map_section, fg_color=theme.PANEL, corner_radius=28,
                              border_width=1, border_color=theme.FIELD)
         panel.pack(fill="x", pady=(28, 0))
 
-        self.map_canvas = tk.Canvas(panel, background=theme.PANEL, highlightthickness=0, height=300)
-        self.map_canvas.pack(fill="x", padx=28, pady=(28, 12))
+        # Üst kontrol çubuğu: Katman seçimi (Harita / Uydu / Hibrit) + Zoom (+/-) + Odakla / Dünya
+        controls = ctk.CTkFrame(master=panel, fg_color="transparent")
+        controls.pack(fill="x", padx=28, pady=(20, 10))
+
+        self.map_layer_seg = ctk.CTkSegmentedButton(
+            controls,
+            values=["Harita", "Uydu", "Hibrit"],
+            selected_color=theme.GOLD,
+            selected_hover_color=theme.GOLD_HOVER,
+            unselected_color=theme.FIELD,
+            unselected_hover_color="#3A414D",
+            text_color=theme.WHITE,
+            font=theme.body(12, "bold"),
+            command=self._on_map_layer_change,
+        )
+        self.map_layer_seg.set("Harita")
+        self.map_layer_seg.pack(side="left")
+
+        right_ctrl = ctk.CTkFrame(master=controls, fg_color="transparent")
+        right_ctrl.pack(side="right")
+
+        button(
+            right_ctrl, text="−", width=36, height=32, corner_radius=16, size=16,
+            kind="ghost", border_width=1, border_color=theme.GOLD,
+            command=lambda: self.zoom_map(-1)
+        ).pack(side="left", padx=(0, 4))
+
+        self.map_zoom_label = label(right_ctrl, text=f"Zoom {self._map_zoom}x", size=12, color=theme.GOLD, weight="bold")
+        self.map_zoom_label.pack(side="left", padx=6)
+
+        button(
+            right_ctrl, text="+", width=36, height=32, corner_radius=16, size=16,
+            kind="ghost", border_width=1, border_color=theme.GOLD,
+            command=lambda: self.zoom_map(1)
+        ).pack(side="left", padx=(4, 12))
+
+        button(
+            right_ctrl, text="🎯 Şubeye Odaklan", width=148, height=32, corner_radius=16, size=12,
+            kind="gold", command=self.focus_branch_on_map
+        ).pack(side="left", padx=(0, 6))
+
+        button(
+            right_ctrl, text="🌍 Dünya", width=96, height=32, corner_radius=16, size=12,
+            kind="ghost", border_width=1, border_color=theme.GOLD,
+            command=self.reset_world_map
+        ).pack(side="left")
+
+        self.map_canvas = tk.Canvas(panel, background="#1B222C", highlightthickness=1, highlightbackground=theme.FIELD, height=440)
+        self.map_canvas.pack(fill="x", padx=28, pady=(0, 14))
         self.map_canvas.bind("<Configure>", lambda event: self._schedule("map", 40, self._draw_map))
+        self.map_canvas.bind("<ButtonPress-1>", self._on_map_drag_start)
+        self.map_canvas.bind("<B1-Motion>", self._on_map_drag_move)
+        self.map_canvas.bind("<ButtonRelease-1>", self._on_map_drag_end)
+        self.map_canvas.bind("<Double-Button-1>", self._on_map_double_click)
+        self.map_canvas.bind("<Control-MouseWheel>", self._on_map_wheel)
+        self.map_canvas.bind("<Command-MouseWheel>", self._on_map_wheel)
 
         chips = ctk.CTkFrame(master=panel, fg_color="transparent")
         chips.pack(pady=(4, 0))
         self.branch_chips = {}
         for branch in self.branches:
-            chip = self._pill(chips, branch.city, lambda branch_id=branch.id: self.set_branch(branch_id), width=150)
-            chip.pack(side="left", padx=6)
+            chip = self._pill(
+                chips, branch.city,
+                lambda branch_id=branch.id: self.set_branch(branch_id, focus_map=True),
+                width=142,
+            )
+            chip.pack(side="left", padx=5)
             self.branch_chips[branch.id] = chip
 
         self.map_details = label(panel, text="", size=theme.TEXT_BODY, color=theme.MUTED)
-        self.map_details.pack(pady=(16, 0))
+        self.map_details.pack(pady=(14, 0))
+
+        action_row = ctk.CTkFrame(master=panel, fg_color="transparent")
+        action_row.pack(pady=(14, 28))
+
         self.view_rooms_button = button(
-            panel, text="", width=230, height=42, corner_radius=21, size=theme.TEXT_BODY, kind="gold",
+            action_row, text="", width=220, height=42, corner_radius=21, size=theme.TEXT_BODY, kind="gold",
             command=lambda: self.scroll_to(self.rooms_section)
         )
-        self.view_rooms_button.pack(pady=(16, 28))
+        self.view_rooms_button.pack(side="left", padx=6)
 
-    def _map_point(self, branch, width, height):
-        x = (branch.longitude + 180) / 360 * width
-        y = (MAP_LAT_TOP - branch.latitude) / (MAP_LAT_TOP - MAP_LAT_BOTTOM) * height
-        return x, y
+        button(
+            action_row, text="🗺  Google Maps'te Aç", width=190, height=42, corner_radius=21, size=theme.TEXT_BODY,
+            kind="ghost", border_width=1, border_color=theme.GOLD,
+            command=lambda: self.open_google_maps(directions=False)
+        ).pack(side="left", padx=6)
+
+        button(
+            action_row, text="🧭  Yol Tarifi Al", width=160, height=42, corner_radius=21, size=theme.TEXT_BODY,
+            kind="ghost", border_width=1, border_color=theme.GOLD,
+            command=lambda: self.open_google_maps(directions=True)
+        ).pack(side="left", padx=6)
+
+    def _on_map_layer_change(self, label_text: str):
+        mapping = {"Harita": "roadmap", "Uydu": "satellite", "Hibrit": "hybrid"}
+        self.set_map_layer(mapping.get(label_text, "roadmap"))
+
+    def set_map_layer(self, layer: str):
+        if layer not in gmaps.LAYERS:
+            return
+        self._map_layer = layer
+        rev = {"roadmap": "Harita", "satellite": "Uydu", "hybrid": "Hibrit"}
+        if hasattr(self, "map_layer_seg"):
+            self.map_layer_seg.set(rev.get(layer, "Harita"))
+        self._draw_map()
+
+    def zoom_map(self, delta: int):
+        new_zoom = max(gmaps.MIN_ZOOM, min(gmaps.MAX_ZOOM, self._map_zoom + int(delta)))
+        if new_zoom == self._map_zoom:
+            return
+        # Dünya görünümünden ilk kez yakınlaştırırken aktif şubeye odaklan
+        if self._map_zoom <= 3 and delta > 0:
+            self._map_center_lat = self.branch.latitude
+            self._map_center_lon = self.branch.longitude
+        self._map_zoom = new_zoom
+        self._draw_map()
+
+    def focus_branch_on_map(self, zoom: int = 15):
+        self._map_center_lat = self.branch.latitude
+        self._map_center_lon = self.branch.longitude
+        self._map_zoom = max(gmaps.MIN_ZOOM, min(gmaps.MAX_ZOOM, zoom))
+        self._draw_map()
+
+    def reset_world_map(self):
+        self._map_zoom = 2
+        self._map_center_lat = 40.0
+        self._map_center_lon = 56.0
+        self._draw_map()
+
+    def open_google_maps(self, directions: bool = False):
+        gmaps.open_in_google_maps(self.branch, directions=directions)
+
+    def _on_map_drag_start(self, event):
+        self._map_drag_start = (event.x, event.y, self._map_center_lat, self._map_center_lon)
+        self._map_drag_moved = False
+
+    def _on_map_drag_move(self, event):
+        if not self._map_drag_start:
+            return
+        sx, sy, start_lat, start_lon = self._map_drag_start
+        dx = event.x - sx
+        dy = event.y - sy
+        if abs(dx) > 3 or abs(dy) > 3:
+            self._map_drag_moved = True
+        cx, cy = gmaps.latlon_to_world_px(start_lat, start_lon, self._map_zoom)
+        new_lat, new_lon = gmaps.world_px_to_latlon(cx - dx, cy - dy, self._map_zoom)
+        self._map_center_lat = new_lat
+        self._map_center_lon = new_lon
+        self._draw_map()
+
+    def _on_map_drag_end(self, _event):
+        self._map_drag_start = None
+
+    def _on_map_double_click(self, event):
+        width = self.map_canvas.winfo_width()
+        height = self.map_canvas.winfo_height()
+        if width < 100 or height < 100:
+            return
+        cx, cy = gmaps.latlon_to_world_px(self._map_center_lat, self._map_center_lon, self._map_zoom)
+        click_lat, click_lon = gmaps.world_px_to_latlon(
+            cx + (event.x - width / 2.0),
+            cy + (event.y - height / 2.0),
+            self._map_zoom,
+        )
+        self._map_center_lat = click_lat
+        self._map_center_lon = click_lon
+        self._map_zoom = min(gmaps.MAX_ZOOM, self._map_zoom + 2)
+        self._draw_map()
+
+    def _on_map_wheel(self, event):
+        delta = 1 if event.delta > 0 else -1
+        self.zoom_map(delta)
+        return "break"
+
+    def _on_pin_click(self, branch_id: str):
+        if self._map_drag_moved:
+            return
+        self.set_branch(branch_id, focus_map=True)
 
     def _draw_map(self):
         canvas = self.map_canvas
         width = canvas.winfo_width()
-        if width < 200 or self._map_photo is None:
+        height = canvas.winfo_height()
+        if width < 200 or height < 150:
             return
         scale = scale_of(self)
-        height = int(width * self._map_photo.height / self._map_photo.width)
-        if abs(canvas.winfo_height() - height) > 2:
-            canvas.configure(height=height)  # keeps the map's proportions; triggers one more redraw
+        if hasattr(self, "map_zoom_label"):
+            self.map_zoom_label.configure(text=f"Zoom {self._map_zoom}x")
 
-        # flattened onto the panel color: Tk converts big transparent (RGBA) images very slowly
-        world = self._map_photo.resize((width, height), Image.Resampling.LANCZOS)
-        flat = Image.new("RGB", world.size, theme.PANEL)
-        flat.paste(world, (0, 0), world)
-        self._map_image = ImageTk.PhotoImage(flat, master=canvas)
+        img, is_loading = self._gmaps.render_viewport(
+            center_lat=self._map_center_lat,
+            center_lon=self._map_center_lon,
+            zoom=self._map_zoom,
+            width=width,
+            height=height,
+            layer=self._map_layer,
+            on_tile_ready=lambda: self.after(0, lambda: self._schedule("map", 35, self._draw_map)) if self.winfo_exists() else None,
+        )
+        self._map_image = ImageTk.PhotoImage(img, master=canvas)
         canvas.delete("all")
         canvas.create_image(0, 0, image=self._map_image, anchor="nw")
 
-        pin_size, halo_size = int(14 * scale), int(40 * scale)
+        pin_size, halo_size = int(16 * scale), int(42 * scale)
         self._pin_images = {
             "normal": self._circle_image(canvas, pin_size, theme.GOLD),
             "selected": self._circle_image(canvas, halo_size, theme.GOLD, halo=True),
         }
         for branch in self.branches:
-            x, y = self._map_point(branch, width, height)
-            selected = branch.id == self.branch.id
-            tag = f"pin:{branch.id}"
-            canvas.create_image(x, y, image=self._pin_images["selected" if selected else "normal"], tags=(tag,))
-            text(canvas, x + 14 * scale, y, branch.city, pixel_size(self, theme.TEXT_BODY),
-                 color=theme.GOLD if selected else theme.WHITE, anchor="w", weight="bold", tags=(tag,))
-            canvas.tag_bind(tag, "<Button-1>", lambda event, branch_id=branch.id: self.set_branch(branch_id))
-            canvas.tag_bind(tag, "<Enter>", lambda event: canvas.configure(cursor="hand2"))
-            canvas.tag_bind(tag, "<Leave>", lambda event: canvas.configure(cursor=""))
+            x, y = self._gmaps.branch_to_screen(
+                branch.latitude, branch.longitude,
+                self._map_center_lat, self._map_center_lon,
+                self._map_zoom, width, height,
+            )
+            if -40 <= x <= width + 40 and -40 <= y <= height + 40:
+                selected = branch.id == self.branch.id
+                tag = f"pin:{branch.id}"
+                canvas.create_image(x, y, image=self._pin_images["selected" if selected else "normal"], tags=(tag,))
+                label_str = f"LoftHouse {branch.city}" if (selected and self._map_zoom >= 8) else branch.city
+                # Koyu gölge + net etiket (uydu ve açık harita üzerinde okunabilir)
+                text(canvas, x + 15 * scale, y + 1, label_str, pixel_size(self, theme.TEXT_BODY),
+                     color="#000000", anchor="w", weight="bold", tags=(tag,))
+                text(canvas, x + 14 * scale, y, label_str, pixel_size(self, theme.TEXT_BODY),
+                     color=theme.GOLD if selected else "#FFFFFF", anchor="w", weight="bold", tags=(tag,))
+                canvas.tag_bind(tag, "<Button-1>", lambda _e, bid=branch.id: self._on_pin_click(bid))
+                canvas.tag_bind(tag, "<Enter>", lambda _e: canvas.configure(cursor="hand2"))
+                canvas.tag_bind(tag, "<Leave>", lambda _e: canvas.configure(cursor=""))
+
+        # Sağ alt Google Maps bilgi & koordinat şeridi
+        status_txt = (
+            f"Google Maps · {self._map_center_lat:.4f}, {self._map_center_lon:.4f}"
+            + (" · Yükleniyor..." if is_loading else " · Sürükle / Çift tıkla yakınlaştır")
+        )
+        badge = canvas.create_rectangle(
+            width - 390, height - 26, width - 8, height - 6,
+            fill="#14181F", outline=theme.FIELD, width=1
+        )
+        canvas.create_text(
+            width - 14, height - 16, text=status_txt, anchor="e",
+            fill=theme.MUTED, font=theme.body(pixel_size(self, 10))
+        )
+        canvas.tag_raise(badge)
+        canvas.tag_lower(badge)
+        canvas.tag_raise(badge)
+        # Metni rozetin üstüne al
+        items = canvas.find_all()
+        if len(items) >= 2:
+            canvas.tag_raise(items[-1], badge)
 
     # ---------- testimonials ----------
 
@@ -772,16 +999,24 @@ class CustomerPanel(ctk.CTkFrame):
         self.testimonials_section = ctk.CTkFrame(master=self.page, fg_color="transparent")
         self.testimonials_section.pack(fill="x", padx=SIDE_PADDING, pady=(88, 0))
 
-        self._section_header(self.testimonials_section, "GUEST STORIES", "What Our Guests Say",
-                             "A few words from people who stayed with us.")
+        avg, cnt = self.hotel.average_rating()
+        sub = (
+            f"Misafir ortalaması: {avg:.1f} ★ ({cnt} yorum)  ·  Bizi değerlendirin veya 7/24 destek ekibimize yazın."
+            if cnt else "Bizi değerlendirin veya 7/24 müşteri hizmetleri ekibimize doğrudan ulaşın."
+        )
+        self._section_header(self.testimonials_section, "GUEST STORIES & 24/7 SUPPORT", "What Our Guests Say", sub)
 
         grid = ctk.CTkFrame(master=self.testimonials_section, fg_color="transparent")
         grid.pack(pady=(24, 0))
-        for name, city, quote in TESTIMONIALS:
+        saved_reviews = self.hotel.load_reviews()
+        stories = list(TESTIMONIALS)
+        for rv in reversed(saved_reviews[-3:]):
+            b = self.branches_by_id.get(rv.get("branch"), self.branch)
+            stories.insert(0, (rv.get("guest_name", "Guest"), b.city, rv.get("comment", "")))
+        for name, city, quote in stories[:3]:
             card = ctk.CTkFrame(master=grid, fg_color=theme.PANEL, corner_radius=18,
                                 border_width=1, border_color=theme.FIELD, width=STORY_WIDTH)
-            initials = "".join(part[0] for part in name.replace(".", "").split())[:2]
-            # a CTkLabel widens itself by its corner radius, so the circle is a fixed-size frame
+            initials = "".join(part[0] for part in name.replace(".", "").split())[:2] or "G"
             avatar = ctk.CTkFrame(master=card, width=64, height=64, corner_radius=32, fg_color=theme.GOLD)
             avatar.pack(pady=(28, 12))
             avatar.pack_propagate(False)
@@ -793,6 +1028,55 @@ class CustomerPanel(ctk.CTkFrame):
             label(card, text=name, size=theme.TEXT_BODY, weight="bold").pack()
             label(card, text=f"Stayed in {city}", size=theme.TEXT_SMALL, color=theme.MUTED).pack(pady=(2, 28))
             self._story_cards.append(card)
+
+        # Bizi Değerlendirin + 7/24 Müşteri Hizmetleri ikili kart
+        forms_row = ctk.CTkFrame(master=self.testimonials_section, fg_color="transparent")
+        forms_row.pack(fill="x", pady=(28, 0))
+        forms_row.grid_columnconfigure((0, 1), weight=1, uniform="fb")
+
+        # 1. Rate Us
+        rate_card = ctk.CTkFrame(forms_row, fg_color=theme.PANEL, corner_radius=20, border_width=1, border_color=theme.FIELD)
+        rate_card.grid(row=0, column=0, padx=(0, 12), sticky="nsew")
+        label(rate_card, text=f"★  {i18n.t('rate_us_title', 'Bizi Değerlendirin')}", size=18, color=theme.GOLD, serif=True).pack(anchor="w", padx=22, pady=(20, 10))
+        rv_name = entry(rate_card, text="Adınız Soyadınız / Your Name", width=320, height=36)
+        rv_name.pack(fill="x", padx=22, pady=(0, 8))
+        rv_rating = ctk.CTkSegmentedButton(rate_card, values=["1 ★", "2 ★", "3 ★", "4 ★", "5 ★"], selected_color=theme.GOLD, selected_hover_color=theme.GOLD_HOVER)
+        rv_rating.set("5 ★")
+        rv_rating.pack(fill="x", padx=22, pady=(0, 8))
+        rv_comment = entry(rate_card, text="Konaklamanız nasıldı? / Share your experience...", width=320, height=36)
+        rv_comment.pack(fill="x", padx=22, pady=(0, 12))
+
+        def submit_review():
+            try:
+                stars = int(rv_rating.get().split()[0])
+                self.hotel.add_review(rv_name.get(), stars, rv_comment.get(), branch_id=self.branch.id)
+                messagebox.showinfo("Teşekkürler", "Değerlendirmeniz kaydedildi!")
+                self.hotel.refresh_current_page()
+            except ValueError as err:
+                messagebox.showwarning("Eksik Bilgi", str(err))
+
+        button(rate_card, text=i18n.t("send_review", "Yorumu Gönder"), width=180, height=38, corner_radius=19, kind="gold", command=submit_review).pack(anchor="w", padx=22, pady=(0, 20))
+
+        # 2. 24/7 Customer Support
+        sup_card = ctk.CTkFrame(forms_row, fg_color=theme.PANEL, corner_radius=20, border_width=1, border_color=theme.FIELD)
+        sup_card.grid(row=0, column=1, padx=(12, 0), sticky="nsew")
+        label(sup_card, text=f"☎  {i18n.t('support_title', '7/24 Müşteri Hizmetleri')}", size=18, color=theme.GOLD, serif=True).pack(anchor="w", padx=22, pady=(20, 10))
+        sup_name = entry(sup_card, text="Adınız Soyadınız / Your Name", width=320, height=36)
+        sup_name.pack(fill="x", padx=22, pady=(0, 8))
+        sup_contact = entry(sup_card, text="E-posta veya Telefon / Email or Phone", width=320, height=36)
+        sup_contact.pack(fill="x", padx=22, pady=(0, 8))
+        sup_msg = entry(sup_card, text="Size nasıl yardımcı olabiliriz? / How can we help?", width=320, height=36)
+        sup_msg.pack(fill="x", padx=22, pady=(0, 12))
+
+        def submit_support():
+            try:
+                tk_obj = self.hotel.add_support_ticket(sup_name.get(), sup_contact.get(), f"Support ({self.branch.city})", sup_msg.get())
+                messagebox.showinfo("Talep Alındı", f"Destek talebiniz oluşturuldu ({tk_obj['id']}). 7/24 ekibimiz en kısa sürede dönüş yapacaktır.")
+                sup_name.delete(0, "end"); sup_contact.delete(0, "end"); sup_msg.delete(0, "end")
+            except ValueError as err:
+                messagebox.showwarning("Eksik Bilgi", str(err))
+
+        button(sup_card, text=i18n.t("send_ticket", "Destek Talebi Gönder"), width=200, height=38, corner_radius=19, kind="gold", command=submit_support).pack(anchor="w", padx=22, pady=(0, 20))
 
     # ---------- dialogs ----------
 
@@ -819,14 +1103,15 @@ class CustomerPanel(ctk.CTkFrame):
             )
             return
 
-        nights = max(1, (checkout - checkin).days)
-        total_price = room.price * nights
+        quote = self.hotel.calculate_stay_price(room.price, checkin, checkout)
+        nights = quote["nights"]
+        total_price = quote["total"]
 
         dialog = ctk.CTkToplevel(self)
         dialog.title("Complete Your Reservation")
         dialog.configure(fg_color=theme.BG)
         dialog.resizable(False, False)
-        self._center_dialog(dialog, 470, 560)
+        self._center_dialog(dialog, 470, 580)
         dialog.grab_set()
 
         btn_row = ctk.CTkFrame(master=dialog, fg_color="transparent")
@@ -857,11 +1142,18 @@ class CustomerPanel(ctk.CTkFrame):
 
         label(
             summary,
-            text=f"Guests: {guests_count}    |    Total ({plural(nights, 'night')}):  {branch.format_price(total_price)}",
+            text=f"Guests: {guests_count}    |    Total ({plural(nights, 'night')}):  {i18n.format_price(total_price, branch)}",
             size=theme.TEXT_BODY,
             color=theme.GOLD,
             weight="bold"
-        ).pack(anchor="w", padx=18, pady=(4, 14))
+        ).pack(anchor="w", padx=18, pady=(4, 2))
+
+        label(
+            summary,
+            text=pricing_svc.format_pricing_tags(quote["tags"]),
+            size=11,
+            color=theme.MUTED,
+        ).pack(anchor="w", padx=18, pady=(0, 12))
 
         form = ctk.CTkFrame(master=dialog, fg_color="transparent")
         form.pack(fill="both", expand=True, padx=25)
@@ -903,16 +1195,10 @@ class CustomerPanel(ctk.CTkFrame):
                 return
 
             dialog.destroy()
-            messagebox.showinfo(
-                "Reservation Confirmed",
-                f"Your room at LoftHouse {branch.city} has been reserved!\n\n"
-                f"Reservation Code: {new_reservation.reservation_id}\n"
-                f"Save this code to view, edit, or cancel your booking in 'My Reservation'."
-            )
-
             self.check_availability()
             self.lookup_entry.delete(0, "end")
             self.lookup_entry.insert(0, new_reservation.reservation_id)
+            show_receipt_dialog(self, new_reservation, branch=branch)
 
         for field in (name_entry, email_entry, phone_entry):
             field.bind("<Return>", submit_booking)
@@ -1040,7 +1326,7 @@ class CustomerPanel(ctk.CTkFrame):
               weight="bold").pack(side="left")
         ctk.CTkLabel(
             master=top_row,
-            text=res.status.upper(),
+            text=i18n.status_label(res.status),
             fg_color=status_color,
             text_color=theme.BG,
             corner_radius=10,
@@ -1073,26 +1359,37 @@ class CustomerPanel(ctk.CTkFrame):
 
         label(
             right_col,
-            text=f"{plural(res.nights, 'night')} × {branch.format_price(float(res.price_per_night))}",
+            text=f"{plural(res.nights, 'night')} × {i18n.format_price(float(res.price_per_night), branch)}",
             size=theme.TEXT_BODY,
             color=theme.MUTED
         ).pack(anchor="e")
 
         label(
             right_col,
-            text=f"Total: {branch.format_price(float(res.total_price))}",
+            text=f"Total: {i18n.format_price(float(res.total_price), branch)}",
             size=theme.TEXT_TITLE - 2,
             weight="bold"
         ).pack(anchor="e", pady=(2, 10))
 
-        if is_active:
-            actions_row = ctk.CTkFrame(master=right_col, fg_color="transparent")
-            actions_row.pack(anchor="e")
+        actions_row = ctk.CTkFrame(master=right_col, fg_color="transparent")
+        actions_row.pack(anchor="e")
 
+        button(
+            actions_row,
+            text=i18n.t("pdf_qr", "PDF / QR"),
+            width=112,
+            height=38,
+            corner_radius=19,
+            size=theme.TEXT_BODY,
+            kind="gold",
+            command=lambda r=res, b=branch: show_receipt_dialog(self, r, branch=b)
+        ).pack(side="left", padx=(0, 8))
+
+        if is_active:
             button(
                 actions_row,
-                text="Edit Booking",
-                width=130,
+                text=i18n.t("edit_booking", "Edit Booking"),
+                width=120,
                 height=38,
                 corner_radius=19,
                 size=theme.TEXT_BODY,
@@ -1104,8 +1401,8 @@ class CustomerPanel(ctk.CTkFrame):
 
             button(
                 actions_row,
-                text="Cancel Booking",
-                width=135,
+                text=i18n.t("cancel_booking", "Cancel Booking"),
+                width=125,
                 height=38,
                 corner_radius=19,
                 size=theme.TEXT_BODY,
@@ -1292,8 +1589,8 @@ class CustomerPanel(ctk.CTkFrame):
         label(about, text="LoftHouse", size=22, color=theme.GOLD, serif=True).pack(anchor="w", pady=(0, 12))
         label(
             about,
-            text="Boutique hotels in Saint Petersburg, Berlin, Sarajevo and Okinawa. Search free rooms "
-                 "by dates and guests, book in a minute and manage your reservation online.",
+            text="Boutique hotels in Saint Petersburg, Berlin, Sarajevo, Okinawa and Istanbul (Marmara Külliyesi). "
+                 "Search free rooms by dates and guests, book in a minute and manage your reservation online.",
             size=theme.TEXT_BODY,
             color=theme.MUTED,
             wraplength=380,

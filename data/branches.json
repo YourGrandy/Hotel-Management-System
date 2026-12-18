@@ -50,5 +50,18 @@
         "decimals": 0,
         "latitude": 26.21,
         "longitude": 127.68
+    },
+    {
+        "id": "turkey",
+        "country": "Türkiye",
+        "city": "Istanbul",
+        "address": "Marmara Üniversitesi Recep Tayyip Erdoğan Külliyesi, Teknoloji Fakültesi T4 Binası, Aydınevler Mah. İdealtepe Yolu No:15, Maltepe, İstanbul",
+        "phone": "+90 (216) 777 40 01",
+        "currency": "TRY",
+        "symbol": "₺",
+        "rate": 35.5,
+        "decimals": 0,
+        "latitude": 40.954694,
+        "longitude": 29.132500
     }
 ]

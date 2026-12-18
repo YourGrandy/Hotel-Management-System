@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import json
 import os
 from pathlib import Path
@@ -7,6 +9,8 @@ ROOMS_FILE = BASE_DIR / "data" / "rooms.json"
 BRANCHES_FILE = BASE_DIR / "data" / "branches.json"
 LEGACY_RESERVATIONS_FILE = BASE_DIR / "data" / "reservasitions.json"
 DEFAULT_RESERVATIONS_FILE = BASE_DIR / "data" / "reservations.json"
+REVIEWS_FILE = BASE_DIR / "data" / "reviews.json"
+SUPPORT_TICKETS_FILE = BASE_DIR / "data" / "support_tickets.json"
 
 
 class Storage:
@@ -28,11 +32,23 @@ class Storage:
     def load_branches(self) -> list:
         return self.load_list(BRANCHES_FILE, key="branches")
 
+    def load_reviews(self) -> list:
+        return self.load_list(REVIEWS_FILE, key="reviews")
+
+    def load_support_tickets(self) -> list:
+        return self.load_list(SUPPORT_TICKETS_FILE, key="tickets")
+
     def save_rooms(self, items: list):
         self.save_list(self.rooms_file, items, key="rooms")
 
     def save_reservations(self, items: list):
         self.save_list(self.reservations_file, items, key="reservations")
+
+    def save_reviews(self, items: list):
+        self.save_list(REVIEWS_FILE, items, key="reviews")
+
+    def save_support_tickets(self, items: list):
+        self.save_list(SUPPORT_TICKETS_FILE, items, key="tickets")
 
     def load_list(self, filepath: Path, key: str = None) -> list:
         if not filepath.exists():
@@ -47,9 +63,7 @@ class Storage:
         except (json.JSONDecodeError, OSError):
             return []
         return []
-    # reservations file is a list of json objects. This function returns a list of Python dictionaries
 
-    #"atomic saving" - first save to temp then to original file (to not lose data if no power)
     def save_list(self, filepath: Path, items: list, key: str = None):
         filepath.parent.mkdir(parents=True, exist_ok=True)
         payload = items
