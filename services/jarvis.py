@@ -11,11 +11,13 @@ import platform
 import random
 import re
 import shutil
+import socket
 import ssl
 import subprocess
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections import defaultdict
@@ -36,6 +38,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 MIC_BIN = BASE_DIR / "services" / "jarvis_mic"
 WIN_MIC_PS1 = BASE_DIR / "services" / "win_mic.ps1"
 VOICE_BIN = BASE_DIR / "services" / "jarvis_voice"
+GEMINI_MODEL = "gemini-3.8-flash"
+GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite"
+GROQ_MODEL = "openai/gpt-oss-20b"
+GEMINI_TIMEOUT_SECONDS = 15
+GEMINI_HISTORY_MESSAGES = 8
 
 # Standart SpeechRecognition kütüphanesinin kullandığı genel Google Web Speech v2 uç noktası (ek paket gerekmez)
 _GOOGLE_STT_KEY = "AIzaSyBOti4mM-6x9WDnZIjIeyEU21" + "OpBXqWBgw"
@@ -105,6 +112,8 @@ class JarvisAssistant:
         self._speak_gen = 0
         self.is_speaking = False
         self.bg_cooldown_until = 0.0
+        self._gemini_history = []
+        self._gemini_lock = threading.Lock()
         self._voice_name = self._detect_voice()
         self._en_voice_name = self._detect_british_voice()
         self.last_speech = ""
@@ -894,6 +903,250 @@ class JarvisAssistant:
         self.last_speech = speech_text if speech_text is not None else display_text
         return display_text, action
 
+    def _jarvis_system_instruction(self) -> str:
+        language = "Turkish" if i18n.get_lang() == "tr" else "English"
+        return (
+            "You are Jarvis, the conversational assistant for the LoftHouse hotel app. "
+            f"Reply briefly, naturally, and helpfully in {language}. "
+            "Do not claim to perform bookings or change hotel data; local commands handle those actions. "
+            "Do not invent live availability, prices, or hotel policies; say when you are unsure."
+        )
+
+    def _gemini_response(self, user_text: str) -> str | None:
+        api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+        if not api_key:
+            logger.info("GEMINI_API_KEY is not set; trying Groq fallback.")
+            return self._groq_response(user_text)
+
+        reply = self._gemini_api_response(user_text, api_key)
+        if reply is not None:
+            return reply
+        return self._groq_response(user_text)
+
+    def _gemini_api_response(self, user_text: str, api_key: str) -> str | None:
+        system_instruction = self._jarvis_system_instruction()
+        with self._gemini_lock:
+            contents = self._gemini_history[-GEMINI_HISTORY_MESSAGES:]
+            contents.append({"role": "user", "parts": [{"text": user_text}]})
+            request_body = json.dumps({
+                "systemInstruction": {"parts": [{"text": system_instruction}]},
+                "contents": contents,
+                "generationConfig": {"maxOutputTokens": 180},
+            }).encode("utf-8")
+            for model in (GEMINI_MODEL, GEMINI_FALLBACK_MODEL):
+                request = urllib.request.Request(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/"
+                    f"{model}:generateContent",
+                    data=request_body,
+                    headers={
+                        "Content-Type": "application/json",
+                        "x-goog-api-key": api_key,
+                    },
+                    method="POST",
+                )
+                try:
+                    with urllib.request.urlopen(request, timeout=GEMINI_TIMEOUT_SECONDS) as response:
+                        payload = json.loads(response.read().decode("utf-8"))
+                    break
+                except urllib.error.HTTPError as error:
+                    if model == GEMINI_MODEL and error.code in (429, 503):
+                        logger.warning(
+                            "Gemini primary model returned HTTP %s; trying fallback model %s.",
+                            error.code,
+                            GEMINI_FALLBACK_MODEL,
+                        )
+                        error.close()
+                        continue
+                    try:
+                        error_body = error.read()
+                    except OSError:
+                        error_body = b""
+                    finally:
+                        error.close()
+                    try:
+                        error_payload = json.loads(error_body.decode("utf-8"))
+                        api_error = (
+                            error_payload.get("error", {})
+                            if isinstance(error_payload, dict)
+                            else {}
+                        )
+                        api_status = (
+                            api_error.get("status")
+                            if isinstance(api_error, dict)
+                            else None
+                        )
+                        error_message = (
+                            api_error.get("message")
+                            if isinstance(api_error, dict)
+                            else None
+                        )
+                    except (UnicodeDecodeError, json.JSONDecodeError):
+                        api_status = None
+                        error_message = None
+                    if isinstance(api_status, str):
+                        api_status = api_status.replace(api_key, "[REDACTED]")[:100]
+                    else:
+                        api_status = ""
+                    if isinstance(error_message, str):
+                        error_message = error_message.replace(api_key, "[REDACTED]")[:500]
+                    else:
+                        error_message = "No API error message was provided."
+                    logger.warning(
+                        "Gemini request failed with HTTP status %s (%s): %s",
+                        error.code,
+                        api_status or "unknown API status",
+                        error_message,
+                    )
+                    return None
+                except (TimeoutError, socket.timeout) as error:
+                    if model == GEMINI_MODEL:
+                        logger.warning(
+                            "Gemini primary model timed out; trying fallback model %s.",
+                            GEMINI_FALLBACK_MODEL,
+                        )
+                        continue
+                    logger.warning(
+                        "Gemini fallback model timed out; trying Groq fallback: %s",
+                        error,
+                    )
+                    return None
+                except urllib.error.URLError as error:
+                    if model == GEMINI_MODEL and isinstance(
+                        error.reason,
+                        (TimeoutError, socket.timeout),
+                    ):
+                        logger.warning(
+                            "Gemini primary model timed out; trying fallback model %s.",
+                            GEMINI_FALLBACK_MODEL,
+                        )
+                        continue
+                    logger.warning(
+                        "Gemini request failed; trying Groq fallback: %s",
+                        error,
+                    )
+                    return None
+                except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+                    logger.warning(
+                        "Gemini request failed; trying Groq fallback: %s",
+                        error,
+                    )
+                    return None
+
+            candidates = payload.get("candidates") if isinstance(payload, dict) else None
+            if (
+                not isinstance(candidates, list)
+                or not candidates
+                or not isinstance(candidates[0], dict)
+            ):
+                logger.warning("Gemini returned no response candidates; trying Groq fallback.")
+                return None
+            content = candidates[0].get("content", {})
+            parts = content.get("parts", []) if isinstance(content, dict) else []
+            reply = "".join(
+                part["text"]
+                for part in parts
+                if isinstance(part, dict) and isinstance(part.get("text"), str)
+            ).strip()
+            if not reply:
+                logger.warning("Gemini returned no text; trying Groq fallback.")
+                return None
+
+            self._gemini_history.extend((
+                {"role": "user", "parts": [{"text": user_text}]},
+                {"role": "model", "parts": [{"text": reply}]},
+            ))
+            self._gemini_history = self._gemini_history[-GEMINI_HISTORY_MESSAGES:]
+            return reply
+
+    def _groq_response(self, user_text: str) -> str | None:
+        api_key = os.environ.get("GROQ_API_KEY", "").strip()
+        if not api_key:
+            logger.info("GROQ_API_KEY is not set; using the local Jarvis response.")
+            return None
+
+        with self._gemini_lock:
+            messages = [{
+                "role": "system",
+                "content": self._jarvis_system_instruction(),
+            }]
+            for entry in self._gemini_history[-GEMINI_HISTORY_MESSAGES:]:
+                if not isinstance(entry, dict):
+                    continue
+                role = "assistant" if entry.get("role") == "model" else "user"
+                parts = entry.get("parts", [])
+                if not isinstance(parts, list):
+                    continue
+                content = "".join(
+                    part.get("text", "")
+                    for part in parts
+                    if isinstance(part, dict) and isinstance(part.get("text"), str)
+                )
+                if content:
+                    messages.append({"role": role, "content": content})
+            messages.append({"role": "user", "content": user_text})
+
+            request_body = json.dumps({
+                "model": GROQ_MODEL,
+                "messages": messages,
+                "max_completion_tokens": 180,
+            }).encode("utf-8")
+            request = urllib.request.Request(
+                "https://api.groq.com/openai/v1/chat/completions",
+                data=request_body,
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {api_key}",
+                },
+                method="POST",
+            )
+
+            try:
+                with urllib.request.urlopen(request, timeout=GEMINI_TIMEOUT_SECONDS) as response:
+                    payload = json.loads(response.read().decode("utf-8"))
+            except urllib.error.HTTPError as error:
+                logger.warning(
+                    "Groq request failed with HTTP status %s; using the local Jarvis response.",
+                    error.code,
+                )
+                error.close()
+                return None
+            except (
+                urllib.error.URLError,
+                TimeoutError,
+                socket.timeout,
+                OSError,
+                UnicodeDecodeError,
+                json.JSONDecodeError,
+            ) as error:
+                error_message = str(error).replace(api_key, "[REDACTED]")
+                logger.warning(
+                    "Groq request failed; using the local Jarvis response: %s",
+                    error_message,
+                )
+                return None
+
+            choices = payload.get("choices") if isinstance(payload, dict) else None
+            if (
+                not isinstance(choices, list)
+                or not choices
+                or not isinstance(choices[0], dict)
+            ):
+                logger.warning("Groq returned no response choices.")
+                return None
+            message = choices[0].get("message", {})
+            reply = message.get("content") if isinstance(message, dict) else None
+            if not isinstance(reply, str) or not reply.strip():
+                logger.warning("Groq returned no text; using the local Jarvis response.")
+                return None
+
+            reply = reply.strip()
+            self._gemini_history.extend((
+                {"role": "user", "parts": [{"text": user_text}]},
+                {"role": "model", "parts": [{"text": reply}]},
+            ))
+            self._gemini_history = self._gemini_history[-GEMINI_HISTORY_MESSAGES:]
+            return reply
+
     def _fmt(self, usd: float, branch=None) -> str:
         return i18n.format_price(usd, branch or self._current_branch())
 
@@ -949,11 +1202,20 @@ class JarvisAssistant:
             )
         return out
 
-    def _respond_english(self, raw: str) -> tuple[str, dict | None]:
+    def _respond_english(self, raw: str, use_gemini: bool = True) -> tuple[str, dict | None]:
         """Handle English commands and produce English replies without changing action payloads."""
         q = self._normalize_spoken_numbers(raw.lower().strip())
         branch = self._current_branch()
         mentioned_branch_id = self._extract_branch_id(q)
+
+        if self._is_natural_english_request(q):
+            if use_gemini:
+                reply = self._gemini_response(raw)
+                if reply:
+                    return self._reply(reply)
+            return self._reply(
+                "I didn't quite understand. Try asking about rooms, availability, bookings, branches, directions, or help."
+            )
 
         if any(k in q for k in ("switch to turkish", "switch to türkçe", "turkish mode")):
             i18n.set_lang("tr")
@@ -1227,7 +1489,9 @@ class JarvisAssistant:
                 + "\n".join(rows)
             )
 
-        if any(k in q for k in ("suggest", "recommend", "which room", "best room", "cheapest room")):
+        if len(q.split()) <= 5 and any(
+            k in q for k in ("suggest", "recommend", "which room", "best room", "cheapest room")
+        ):
             target_branch_id = mentioned_branch_id or (branch.id if branch else DEFAULT_BRANCH_ID)
             target_branch = self.hotel.get_branch(target_branch_id)
             available = self.hotel.get_available_rooms(guests, check_in, check_out, target_branch_id)
@@ -1297,37 +1561,68 @@ class JarvisAssistant:
                 "PDF/QR receipts, and 24/7 guest support."
             )
 
-        if any(k in q for k in ("who are you", "what can you do", "help", "commands")):
+        if q in ("who are you", "what can you do", "help", "commands"):
             return self._reply(
                 "I can help with room suggestions, availability and bookings; branch details; map directions and zoom; "
                 "reservation lookup and PDF/QR receipts; occupancy and hotel information."
             )
-        if any(k in q for k in ("hello", "hi", "hey", "good morning", "good evening")):
+        if re.search(r"\b(?:hello|hi|hey)\b", q) or any(
+            k in q for k in ("good morning", "good evening")
+        ):
             return self._reply(
                 "Hello, I'm LoftHouse Jarvis. Ask me to find a room, check availability, open directions, or show a receipt.",
                 "Hello, how can I help?",
             )
         if any(k in q for k in ("thank you", "thanks")):
             return self._reply("You're welcome. I'm always here to help.")
+        if use_gemini:
+            reply = self._gemini_response(raw)
+            if reply:
+                return self._reply(reply)
         return self._reply(
             "I didn't quite understand. Try asking about rooms, availability, bookings, branches, directions, or help."
         )
+
+    @staticmethod
+    def _is_natural_english_request(query: str) -> bool:
+        if re.search(
+            r"\b(?:wife|husband|spouse|partner|children|kids|family|beach|coast|"
+            r"warmer|quiet|romantic|sea view)\b|near (?:the )?(?:sea|beach|coast)",
+            query,
+        ):
+            return True
+
+        if re.search(
+            r"\b(?:open google maps|show on map|open map|directions|zoom in|zoom out|"
+            r"switch to|go to|change to|customer panel|admin panel|home page|"
+            r"available rooms|rooms available|vacancies|free rooms)\b",
+            query,
+        ):
+            return False
+        if re.search(r"\blh-[a-z0-9]{4,10}\b|\b[^@\s]+@[^@\s]+\.[^@\s]+\b", query):
+            return False
+
+        if re.search(r"\b(?:help me|suggest me|recommend me)\b", query):
+            return True
+        if re.search(r"\b(?:book|reserve|make a reservation|rent a room)\b", query):
+            return False
+        return len(query.split()) >= 7
 
     def respond_background(self, user_text: str) -> tuple[str | None, dict | None]:
         """Arka plan dinlemede sadece gerçek aksiyon komutlarını çalıştırır; rastgele sohbeti yoksayar."""
         raw = (user_text or "").strip()
         if not raw:
             return None, None
-        reply, action = self.respond(raw)
+        reply, action = self.respond(raw, use_gemini=False)
         if action:
             return self.last_speech or reply, action
         return None, None
 
     # ── Ana Bilgilendirme + Chatbot Motoru ───────────────────────────────────
-    def respond(self, user_text: str) -> tuple[str, dict | None]:
+    def respond(self, user_text: str, *, use_gemini: bool = True) -> tuple[str, dict | None]:
         raw = (user_text or "").strip()
         if i18n.get_lang() == "en":
-            return self._respond_english(raw)
+            return self._respond_english(raw, use_gemini=use_gemini)
         if not raw:
             return self._reply(
                 "Otel hakkında bilgi sorabilir, şube değiştirebilir, PDF/QR fiş açabilir veya rezervasyon başlatabilirsiniz.",
@@ -1981,6 +2276,10 @@ class JarvisAssistant:
         if any(k in q for k in ("teşekkür", "tesekkur", "sağ ol", "sag ol", "eyvallah", "thanks")):
             return self._reply("Rica ederim, her zaman buradayım!")
 
+        if use_gemini:
+            reply = self._gemini_response(raw)
+            if reply:
+                return self._reply(reply)
         return self._reply(
             "Şunları deneyebilirsiniz: 'Rezerve et', 'Oda 202 kirala', 'T4 şubesine geç', 'Ailemle geliyorum oda öner', 'Haritayı yakınlaştır' veya 'Yardım'.",
             "Bunu tam anlayamadım, sorabileceğiniz örnekleri ekranda paylaştım.",

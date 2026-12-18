@@ -17,6 +17,21 @@ python main.py
 
 Admin login: `Arsenii` / `67`
 
+### Optional Gemini / Groq chat
+
+Jarvis uses Gemini for messages the local command parser does not recognize,
+then tries Groq if Gemini is unavailable. Set either or both keys for the
+current PowerShell session before starting the app:
+
+```powershell
+$env:GEMINI_API_KEY = "your-gemini-api-key"
+$env:GROQ_API_KEY = "your-groq-api-key"
+python main.py
+```
+
+Groq uses the `openai/gpt-oss-20b` chat model. If neither provider is configured
+or both are unavailable, Jarvis uses its local responses.
+
 Presentation (optional): `python presentation/launcher.py`
 opens the slides in the browser; the button on the last slide starts the app.
 

@@ -1,6 +1,7 @@
 import datetime
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from services import i18n
 from services.jarvis import JarvisAssistant
@@ -60,11 +61,13 @@ class JarvisLanguageTests(unittest.TestCase):
         i18n.set_lang(self.original_language)
 
     def test_english_booking_command_returns_booking_action_and_english_reply(self):
-        reply, action = self.assistant.respond("Book room 202 for 2 guests tomorrow")
+        with patch.object(self.assistant, "_gemini_response") as gemini:
+            reply, action = self.assistant.respond("Book room 202 for 2 guests tomorrow")
 
         self.assertIn("Opening the booking form", reply)
         self.assertEqual(action["start_booking"]["room_id"], 202)
         self.assertEqual(action["start_booking"]["guests"], 2)
+        gemini.assert_not_called()
         self.assertEqual(
             action["start_booking"]["checkin"],
             (datetime.date.today() + datetime.timedelta(days=1)).isoformat(),

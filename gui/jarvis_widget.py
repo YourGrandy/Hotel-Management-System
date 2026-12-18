@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime
+import logging
 import platform
 import threading
 import customtkinter as ctk
@@ -8,6 +9,8 @@ from gui import theme
 from gui.receipt_dialog import show_receipt_dialog
 from services.jarvis import JarvisAssistant
 from services import i18n
+
+logger = logging.getLogger(__name__)
 
 
 class JarvisOverlay:
@@ -450,22 +453,46 @@ class JarvisOverlay:
     def _submit_text(self, text: str):
         self.assistant.stop_speaking()
         self._add_bubble(text, sender="user")
-        reply, action = self.assistant.respond(text)
+        self._set_status(i18n.t("jarvis_thinking"), theme.GOLD)
+
+        def worker():
+            try:
+                reply, action = self.assistant.respond(text)
+                speech_text = self.assistant.last_speech or reply
+            except Exception:
+                logger.exception("Jarvis failed to process a chat message.")
+                reply = i18n.t("jarvis_error")
+                action = None
+                speech_text = reply
+
+            self.root.after(
+                0,
+                lambda: self._on_response_ready(reply, action, speech_text),
+            )
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _on_response_ready(self, reply: str, action: dict | None, speech_text: str):
         self._add_bubble(reply, sender="jarvis")
         self._scroll_to_bottom()
-        self.root.update_idletasks()
-
         if action:
             self.root.after(40, lambda a=action: self._execute_action(a))
 
         if self.assistant.voice_enabled:
             self._set_status(i18n.t("jarvis_speaking"), theme.GOLD)
-            spoken_summary = self.assistant.last_speech or reply
             threading.Thread(
                 target=self.assistant.speak,
-                args=(spoken_summary, lambda: self.root.after(0, lambda: self._set_status(i18n.t("jarvis_ready"), theme.MUTED))),
+                args=(
+                    speech_text,
+                    lambda: self.root.after(
+                        0,
+                        lambda: self._set_status(i18n.t("jarvis_ready"), theme.MUTED),
+                    ),
+                ),
                 daemon=True,
             ).start()
+        else:
+            self._set_status(i18n.t("jarvis_ready"), theme.MUTED)
 
     def _on_mic_press(self, _event=None):
         if self.is_listening:
