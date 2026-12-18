@@ -61,6 +61,14 @@ TESTIMONIALS = [
 
 
 def plural(count, word):
+    if i18n.get_lang() == "tr":
+        tr_words = {
+            "room": "oda",
+            "room type": "oda tipi",
+            "guest": "misafir",
+            "night": "gece",
+        }
+        return f"{count} {tr_words.get(word, i18n.translate(word))}"
     return f"{count} {word}" if count == 1 else f"{count} {word}s"
 
 
@@ -364,6 +372,7 @@ class CustomerPanel(ctk.CTkFrame):
     def _date_entry(self, master, mindate, initial_date, width=16):
         picker = DateEntry(
             master=master,
+            locale=i18n.date_locale(),
             style=DATE_STYLE,
             width=width,
             background=theme.GOLD,
@@ -449,7 +458,7 @@ class CustomerPanel(ctk.CTkFrame):
         self.nav_inner.pack(fill="x", padx=SIDE_PADDING, pady=(18, 14))
 
         label(self.nav_inner, text="LoftHouse", size=24, color=theme.GOLD, serif=True).pack(side="left")
-        label(self.nav_inner, text="BOUTIQUE HOTELS", size=theme.TEXT_SMALL, color=theme.MUTED).pack(
+        label(self.nav_inner, text=i18n.t("brand_subtitle"), size=theme.TEXT_SMALL, color=theme.MUTED).pack(
             side="left", padx=12, pady=(6, 0))
 
         create_lang_currency_bar(self.nav_inner, on_change=self.hotel.refresh_current_page).pack(
@@ -499,10 +508,16 @@ class CustomerPanel(ctk.CTkFrame):
         for branch_id, chip in self.branch_chips.items():
             self._set_selected(chip, branch_id == branch.id)
         self.map_details.configure(
-            text=f"{branch.city}, {branch.country}   ·   {branch.address}   ·   {branch.phone}   ·   "
-                 f"prices in {branch.currency}"
+            text=i18n.tf(
+                "branch_map_details",
+                city=branch.city,
+                country=branch.country,
+                address=branch.address,
+                phone=branch.phone,
+                currency=branch.currency,
+            )
         )
-        self.view_rooms_button.configure(text=f"View Rooms in {branch.city}")
+        self.view_rooms_button.configure(text=i18n.tf("view_rooms_branch", city=branch.city))
         self.footer_address.configure(text=f"⌖  {branch.address}")
         self.footer_phone.configure(text=f"☎  {branch.phone}")
 
@@ -639,15 +654,17 @@ class CustomerPanel(ctk.CTkFrame):
                             anchor="e", tags="search")
 
         fields = [
-            ("LOCATION", self.location_menu, branch.country),
-            ("CHECK-IN", self.checkin_entry, "When you arrive"),
-            ("CHECK-OUT", self.checkout_entry, "When you leave"),
-            ("GUESTS", self.guests_menu, "People in one room"),
+            (i18n.t("booking_location"), self.location_menu, branch.country),
+            (i18n.t("booking_checkin"), self.checkin_entry, i18n.t("booking_checkin_hint")),
+            (i18n.t("booking_checkout"), self.checkout_entry, i18n.t("booking_checkout_hint")),
+            (i18n.t("booking_guests"), self.guests_menu, i18n.t("booking_guests_hint")),
         ]
-        group_width = (bar_x1 - bar_x0 - 2 * padding - button_size - 24 * scale) / len(fields)
+        field_gap = 12 * scale
+        fields_width = bar_x1 - bar_x0 - 2 * padding - button_size - 24 * scale
+        group_width = (fields_width - (len(fields) - 1) * field_gap) / len(fields)
         for index, (caption, widget, hint) in enumerate(fields):
-            x = bar_x0 + padding + index * group_width
-            field_width = group_width - 24 * scale
+            x = bar_x0 + padding + index * (group_width + field_gap)
+            field_width = group_width
             text(canvas, x, bar_y0 + 26 * scale, caption, pixel_size(self, theme.TEXT_SMALL),
                  color=theme.GOLD, serif=True, anchor="w")
             if isinstance(widget, ctk.CTkBaseClass):
@@ -683,7 +700,11 @@ class CustomerPanel(ctk.CTkFrame):
         self.rooms_section = ctk.CTkFrame(master=self.page, fg_color="transparent")
         self.rooms_section.pack(fill="x", padx=SIDE_PADDING, pady=(56, 0))
 
-        self.rooms_summary = self._section_header(self.rooms_section, "STAY WITH US", "Our Rooms")
+        self.rooms_summary = self._section_header(
+            self.rooms_section,
+            i18n.t("stay_with_us"),
+            i18n.t("our_rooms"),
+        )
 
         filters = ctk.CTkFrame(master=self.rooms_section, fg_color="transparent")
         filters.pack(pady=(20, 0))
@@ -708,13 +729,21 @@ class CustomerPanel(ctk.CTkFrame):
         checkin = self.checkin_entry.get_date()
         checkout = self.checkout_entry.get_date()
         if checkout <= checkin:
-            messagebox.showwarning("Invalid Dates", "Check-out date must be after check-in date.")
+            messagebox.showwarning(
+                i18n.t("invalid_dates"),
+                i18n.t("checkout_after_checkin"),
+            )
             return None
         return checkin, checkout
 
     def _dates_text(self, checkin, checkout):
         nights = max(1, (checkout - checkin).days)
-        return f"{checkin:%d %b} – {checkout:%d %b %Y}  ·  {plural(nights, 'night')}"
+        checkin_date = f"{checkin.day:02d} {i18n.month_name(checkin.month, short=True)}"
+        checkout_date = (
+            f"{checkout.day:02d} {i18n.month_name(checkout.month, short=True)} "
+            f"{checkout.year}"
+        )
+        return f"{checkin_date} – {checkout_date}  ·  {plural(nights, 'night')}"
 
     def check_availability(self):
         dates = self._get_dates()
@@ -730,8 +759,13 @@ class CustomerPanel(ctk.CTkFrame):
         ]
         self._set_filter_mode(show_all=False)
         self.rooms_summary.configure(
-            text=f"{plural(len(room_types), 'room type')} free for {plural(guests, 'guest')} in {self.branch.city}"
-                 f"  ·  {self._dates_text(checkin, checkout)}"
+            text=i18n.tf(
+                "available_rooms_summary",
+                room_types=plural(len(room_types), "room type"),
+                guest_count=plural(guests, "guest"),
+                city=self.branch.city,
+                dates=self._dates_text(checkin, checkout),
+            )
         )
         self._render_room_cards(room_types, checkin, checkout)
         return True
@@ -746,8 +780,12 @@ class CustomerPanel(ctk.CTkFrame):
         self._set_filter_mode(show_all=True)
         free_count = sum(count for _, count in room_types)
         self.rooms_summary.configure(
-            text=f"All room types in {self.branch.city}, {plural(free_count, 'room')} free"
-                 f"  ·  {self._dates_text(checkin, checkout)}"
+            text=i18n.tf(
+                "all_rooms_summary",
+                city=self.branch.city,
+                free_count=plural(free_count, "room"),
+                dates=self._dates_text(checkin, checkout),
+            )
         )
         self._render_room_cards(room_types, checkin, checkout)
 
@@ -759,7 +797,7 @@ class CustomerPanel(ctk.CTkFrame):
         if not room_types:
             label(
                 self.rooms_grid,
-                text="No rooms match your criteria for the selected dates.",
+                text=i18n.t("no_matching_rooms"),
                 size=theme.TEXT_LEAD,
                 color=theme.MUTED,
                 serif=True
@@ -808,7 +846,7 @@ class CustomerPanel(ctk.CTkFrame):
         quote = self.hotel.calculate_stay_price(room.price, checkin, checkout)
         total_box = ctk.CTkFrame(master=bottom_row, fg_color="transparent")
         total_box.pack(side="left")
-        label(total_box, text=f"Total, {plural(nights, 'night')}", size=theme.TEXT_SMALL,
+        label(total_box, text=i18n.tf("total_nights", nights=plural(nights, "night")), size=theme.TEXT_SMALL,
               color=theme.MUTED).pack(anchor="w")
         label(total_box, text=i18n.format_price(quote["total"], self.branch), size=theme.TEXT_LEAD,
               color=theme.GOLD, weight="bold").pack(anchor="w")
@@ -840,7 +878,7 @@ class CustomerPanel(ctk.CTkFrame):
             sold_out.configure(state="disabled", text_color_disabled=theme.RED)
             sold_out.pack(side="right")
 
-        label(content, text=room.name, size=theme.TEXT_TITLE, serif=True).pack(anchor="w")
+        label(content, text=i18n.translate(room.name), size=theme.TEXT_TITLE, serif=True).pack(anchor="w")
         price_row = ctk.CTkFrame(master=content, fg_color="transparent")
         price_row.pack(anchor="w", pady=(4, 0))
         label(price_row, text=i18n.format_price(quote["avg_nightly"], self.branch), size=theme.TEXT_LEAD,
@@ -856,17 +894,25 @@ class CustomerPanel(ctk.CTkFrame):
                 weight="bold"
             ).pack(anchor="w", pady=(2, 0))
 
-        availability = f"{free_count} left" if available else "fully booked"
+        availability = (
+            i18n.tf("remaining_rooms", count=free_count)
+            if available
+            else i18n.t("fully_booked")
+        )
         label(
             content,
-            text=f"Up to {plural(room.capacity, 'guest')}   ·   {availability}",
+            text=i18n.tf(
+                "guest_capacity_availability",
+                capacity=room.capacity,
+                availability=availability,
+            ),
             size=theme.TEXT_SMALL,
             color=theme.MUTED
         ).pack(anchor="w", pady=(6, 0))
 
         label(
             content,
-            text=room.description,
+            text=i18n.translate(room.description),
             size=theme.TEXT_BODY,
             wraplength=CARD_WIDTH - 40,
             justify="left"
@@ -880,8 +926,10 @@ class CustomerPanel(ctk.CTkFrame):
         self.map_section.pack(fill="x", padx=SIDE_PADDING, pady=(88, 0))
 
         self._section_header(
-            self.map_section, "OUR DESTINATIONS · GOOGLE MAPS", "LoftHouse Around the World",
-            "Haritayı yakınlaştırıp sürükleyebilir, uydu görünümüne geçebilir veya Google Maps'te yol tarifi alabilirsiniz."
+            self.map_section,
+            i18n.t("our_destinations"),
+            i18n.t("around_world"),
+            i18n.t("map_help"),
         )
 
         panel = ctk.CTkFrame(master=self.map_section, fg_color=theme.PANEL, corner_radius=28,
@@ -894,7 +942,11 @@ class CustomerPanel(ctk.CTkFrame):
 
         self.map_layer_seg = ctk.CTkSegmentedButton(
             controls,
-            values=["Harita", "Uydu", "Hibrit"],
+            values=[
+                i18n.t("map_road"),
+                i18n.t("map_satellite"),
+                i18n.t("map_hybrid"),
+            ],
             selected_color=theme.GOLD,
             selected_hover_color=theme.GOLD_HOVER,
             unselected_color=theme.FIELD,
@@ -903,7 +955,7 @@ class CustomerPanel(ctk.CTkFrame):
             font=theme.body(12, "bold"),
             command=self._on_map_layer_change,
         )
-        self.map_layer_seg.set("Harita")
+        self.map_layer_seg.set(i18n.t("map_road"))
         self.map_layer_seg.pack(side="left")
 
         right_ctrl = ctk.CTkFrame(master=controls, fg_color="transparent")
@@ -915,7 +967,13 @@ class CustomerPanel(ctk.CTkFrame):
             command=lambda: self.zoom_map(-1)
         ).pack(side="left", padx=(0, 4))
 
-        self.map_zoom_label = label(right_ctrl, text=f"Zoom {self._map_zoom}x", size=12, color=theme.GOLD, weight="bold")
+        self.map_zoom_label = label(
+            right_ctrl,
+            text=i18n.tf("map_zoom", zoom=self._map_zoom),
+            size=12,
+            color=theme.GOLD,
+            weight="bold",
+        )
         self.map_zoom_label.pack(side="left", padx=6)
 
         button(
@@ -925,12 +983,12 @@ class CustomerPanel(ctk.CTkFrame):
         ).pack(side="left", padx=(4, 12))
 
         button(
-            right_ctrl, text="🎯 Şubeye Odaklan", width=148, height=32, corner_radius=16, size=12,
+            right_ctrl, text=i18n.t("focus_branch"), width=148, height=32, corner_radius=16, size=12,
             kind="gold", command=self.focus_branch_on_map
         ).pack(side="left", padx=(0, 6))
 
         button(
-            right_ctrl, text="🌍 Dünya", width=96, height=32, corner_radius=16, size=12,
+            right_ctrl, text=i18n.t("world"), width=96, height=32, corner_radius=16, size=12,
             kind="ghost", border_width=1, border_color=theme.GOLD,
             command=self.reset_world_map
         ).pack(side="left")
@@ -970,28 +1028,36 @@ class CustomerPanel(ctk.CTkFrame):
         self.view_rooms_button.pack(side="left", padx=6)
 
         button(
-            action_row, text="🗺  Google Maps'te Aç", width=190, height=42, corner_radius=21, size=theme.TEXT_BODY,
+            action_row, text=i18n.t("open_google_maps"), width=190, height=42, corner_radius=21, size=theme.TEXT_BODY,
             kind="ghost", border_width=1, border_color=theme.GOLD,
             command=lambda: self.open_google_maps(directions=False)
         ).pack(side="left", padx=6)
 
         button(
-            action_row, text="🧭  Yol Tarifi Al", width=160, height=42, corner_radius=21, size=theme.TEXT_BODY,
+            action_row, text=i18n.t("get_directions"), width=160, height=42, corner_radius=21, size=theme.TEXT_BODY,
             kind="ghost", border_width=1, border_color=theme.GOLD,
             command=lambda: self.open_google_maps(directions=True)
         ).pack(side="left", padx=6)
 
     def _on_map_layer_change(self, label_text: str):
-        mapping = {"Harita": "roadmap", "Uydu": "satellite", "Hibrit": "hybrid"}
+        mapping = {
+            i18n.t("map_road"): "roadmap",
+            i18n.t("map_satellite"): "satellite",
+            i18n.t("map_hybrid"): "hybrid",
+        }
         self.set_map_layer(mapping.get(label_text, "roadmap"))
 
     def set_map_layer(self, layer: str):
         if layer not in gmaps.LAYERS:
             return
         self._map_layer = layer
-        rev = {"roadmap": "Harita", "satellite": "Uydu", "hybrid": "Hibrit"}
+        rev = {
+            "roadmap": i18n.t("map_road"),
+            "satellite": i18n.t("map_satellite"),
+            "hybrid": i18n.t("map_hybrid"),
+        }
         if hasattr(self, "map_layer_seg"):
-            self.map_layer_seg.set(rev.get(layer, "Harita"))
+            self.map_layer_seg.set(rev.get(layer, i18n.t("map_road")))
         self._draw_map()
 
     def zoom_map(self, delta: int):
@@ -1075,7 +1141,7 @@ class CustomerPanel(ctk.CTkFrame):
             return
         scale = scale_of(self)
         if hasattr(self, "map_zoom_label"):
-            self.map_zoom_label.configure(text=f"Zoom {self._map_zoom}x")
+            self.map_zoom_label.configure(text=i18n.tf("map_zoom", zoom=self._map_zoom))
 
         img, is_loading = self._gmaps.render_viewport(
             center_lat=self._map_center_lat,
@@ -1116,9 +1182,11 @@ class CustomerPanel(ctk.CTkFrame):
                 canvas.tag_bind(tag, "<Leave>", lambda _e: canvas.configure(cursor=""))
 
         # Sağ alt Google Maps bilgi & koordinat şeridi
-        status_txt = (
-            f"Google Maps · {self._map_center_lat:.4f}, {self._map_center_lon:.4f}"
-            + (" · Yükleniyor..." if is_loading else " · Sürükle / Çift tıkla yakınlaştır")
+        status_key = "map_status_loading" if is_loading else "map_status_ready"
+        status_txt = i18n.tf(
+            status_key,
+            latitude=self._map_center_lat,
+            longitude=self._map_center_lon,
         )
         badge = canvas.create_rectangle(
             width - 390, height - 26, width - 8, height - 6,
@@ -1144,10 +1212,16 @@ class CustomerPanel(ctk.CTkFrame):
 
         avg, cnt = self.hotel.average_rating()
         sub = (
-            f"Misafir ortalaması: {avg:.1f} ★ ({cnt} yorum)  ·  Bizi değerlendirin veya 7/24 destek ekibimize yazın."
-            if cnt else "Bizi değerlendirin veya 7/24 müşteri hizmetleri ekibimize doğrudan ulaşın."
+            i18n.tf("guest_rating_summary", average=avg, count=cnt)
+            if cnt
+            else i18n.t("guest_stories_empty")
         )
-        self._section_header(self.testimonials_section, "GUEST STORIES & 24/7 SUPPORT", "What Our Guests Say", sub)
+        self._section_header(
+            self.testimonials_section,
+            i18n.t("guest_stories"),
+            i18n.t("what_guests_say"),
+            sub,
+        )
 
         grid = ctk.CTkFrame(master=self.testimonials_section, fg_color="transparent")
         grid.pack(pady=(24, 0))
@@ -1166,10 +1240,15 @@ class CustomerPanel(ctk.CTkFrame):
             ctk.CTkLabel(master=avatar, text=initials, fg_color="transparent", text_color=theme.BG,
                          font=theme.heading(theme.TEXT_TITLE)).place(relx=0.5, rely=0.5, anchor="center")
             label(card, text="★ ★ ★ ★ ★", size=theme.TEXT_SMALL, color=theme.GOLD).pack()
-            ctk.CTkLabel(master=card, text=f"“{quote}”", text_color=theme.WHITE, wraplength=STORY_WIDTH - 56,
+            ctk.CTkLabel(master=card, text=f"“{i18n.translate(quote)}”", text_color=theme.WHITE, wraplength=STORY_WIDTH - 56,
                          justify="center", font=(theme.HEADING, theme.TEXT_LEAD, "italic")).pack(padx=28, pady=(12, 16))
             label(card, text=name, size=theme.TEXT_BODY, weight="bold").pack()
-            label(card, text=f"Stayed in {city}", size=theme.TEXT_SMALL, color=theme.MUTED).pack(pady=(2, 28))
+            label(
+                card,
+                text=i18n.tf("stayed_in_city", city=city),
+                size=theme.TEXT_SMALL,
+                color=theme.MUTED,
+            ).pack(pady=(2, 28))
             self._story_cards.append(card)
 
         # Bizi Değerlendirin + 7/24 Müşteri Hizmetleri ikili kart
@@ -1193,10 +1272,13 @@ class CustomerPanel(ctk.CTkFrame):
             try:
                 stars = int(rv_rating.get().split()[0])
                 self.hotel.add_review(rv_name.get(), stars, rv_comment.get(), branch_id=self.branch.id)
-                messagebox.showinfo("Teşekkürler", "Değerlendirmeniz kaydedildi!")
+                messagebox.showinfo(
+                    i18n.t("thanks"),
+                    i18n.t("review_saved_message"),
+                )
                 self.hotel.refresh_current_page()
             except ValueError as err:
-                messagebox.showwarning("Eksik Bilgi", str(err))
+                messagebox.showwarning(i18n.t("missing_info"), i18n.translate(str(err)))
 
         button(rate_card, text=i18n.t("send_review", "Yorumu Gönder"), width=180, height=38, corner_radius=19, kind="gold", command=submit_review).pack(anchor="w", padx=22, pady=(0, 20))
 
@@ -1214,10 +1296,13 @@ class CustomerPanel(ctk.CTkFrame):
         def submit_support():
             try:
                 tk_obj = self.hotel.add_support_ticket(sup_name.get(), sup_contact.get(), f"Support ({self.branch.city})", sup_msg.get())
-                messagebox.showinfo("Talep Alındı", f"Destek talebiniz oluşturuldu ({tk_obj['id']}). 7/24 ekibimiz en kısa sürede dönüş yapacaktır.")
+                messagebox.showinfo(
+                    i18n.t("ticket_received"),
+                    i18n.tf("ticket_created_message", ticket_id=tk_obj["id"]),
+                )
                 sup_name.delete(0, "end"); sup_contact.delete(0, "end"); sup_msg.delete(0, "end")
             except ValueError as err:
-                messagebox.showwarning("Eksik Bilgi", str(err))
+                messagebox.showwarning(i18n.t("missing_info"), i18n.translate(str(err)))
 
         button(sup_card, text=i18n.t("send_ticket", "Destek Talebi Gönder"), width=200, height=38, corner_radius=19, kind="gold", command=submit_support).pack(anchor="w", padx=22, pady=(0, 20))
 
@@ -1241,8 +1326,12 @@ class CustomerPanel(ctk.CTkFrame):
         if guests_count > room.capacity:
             messagebox.showwarning(
                 "Capacity Exceeded",
-                f"Room #{room.id} ({room.name}) can accommodate a maximum of {room.capacity} "
-                f"{'guest' if room.capacity == 1 else 'guests'}. Please select a larger room or reduce the number of guests."
+                i18n.tf(
+                    "room_guest_limit",
+                    room_id=room.id,
+                    room=i18n.translate(room.name),
+                    capacity=room.capacity,
+                )
             )
             return
 
@@ -1251,7 +1340,7 @@ class CustomerPanel(ctk.CTkFrame):
         total_price = quote["total"]
 
         dialog = ctk.CTkToplevel(self)
-        dialog.title("Complete Your Reservation")
+        dialog.title(i18n.t("reservation_dialog_title", "Complete Your Reservation"))
         dialog.configure(fg_color=theme.BG)
         dialog.resizable(False, False)
         self._center_dialog(dialog, 470, 580)
@@ -1271,7 +1360,11 @@ class CustomerPanel(ctk.CTkFrame):
 
         label(
             summary,
-            text=f"{room.name} Room — LoftHouse {branch.city}",
+            text=i18n.tf(
+                "reservation_room_branch",
+                room=i18n.translate(room.name),
+                city=branch.city,
+            ),
             size=theme.TEXT_TITLE - 2,
             color=theme.GOLD,
             serif=True
@@ -1279,13 +1372,23 @@ class CustomerPanel(ctk.CTkFrame):
 
         label(
             summary,
-            text=f"Room #{room.id}   ·   {checkin.isoformat()}  →  {checkout.isoformat()}",
+            text=i18n.tf(
+                "reservation_room_dates",
+                room_id=room.id,
+                checkin=checkin.isoformat(),
+                checkout=checkout.isoformat(),
+            ),
             size=theme.TEXT_BODY
         ).pack(anchor="w", padx=18)
 
         label(
             summary,
-            text=f"Guests: {guests_count}    |    Total ({plural(nights, 'night')}):  {i18n.format_price(total_price, branch)}",
+            text=i18n.tf(
+                "reservation_guests_total",
+                guests=guests_count,
+                nights=plural(nights, "night"),
+                price=i18n.format_price(total_price, branch),
+            ),
             size=theme.TEXT_BODY,
             color=theme.GOLD,
             weight="bold"
@@ -1319,7 +1422,11 @@ class CustomerPanel(ctk.CTkFrame):
             guest_phone = phone_entry.get().strip()
 
             if not guest_name or not guest_email or not guest_phone:
-                messagebox.showwarning("Missing Details", "Please fill in your name, email, and phone number.", parent=dialog)
+                messagebox.showwarning(
+                    i18n.t("missing_details"),
+                    i18n.t("fill_contact_details"),
+                    parent=dialog,
+                )
                 return
 
             try:
@@ -1334,7 +1441,11 @@ class CustomerPanel(ctk.CTkFrame):
                     branch_id=branch.id
                 )
             except ValueError as err:
-                messagebox.showwarning("Invalid Reservation", str(err), parent=dialog)
+                messagebox.showwarning(
+                    i18n.t("invalid_reservation"),
+                    i18n.translate(str(err)),
+                    parent=dialog,
+                )
                 return
 
             dialog.destroy()
@@ -1389,8 +1500,12 @@ class CustomerPanel(ctk.CTkFrame):
 
         header = ctk.CTkFrame(master=panel, fg_color="transparent")
         header.pack(pady=(36, 0))
-        self._section_header(header, "MY RESERVATION", "Find, Change or Cancel Your Booking",
-                             "Enter your exact Reservation Code, Email, or Phone to view, edit, or cancel your booking.")
+        self._section_header(
+            header,
+            i18n.t("my_reservation_title"),
+            i18n.t("find_change_cancel"),
+            i18n.t("reservation_lookup_help"),
+        )
 
         search_row = ctk.CTkFrame(master=panel, fg_color="transparent")
         search_row.pack(pady=(24, 36))
@@ -1422,7 +1537,10 @@ class CustomerPanel(ctk.CTkFrame):
     def _search_reservations(self):
         query = self.lookup_entry.get().strip()
         if not query:
-            messagebox.showinfo("Search Required", "Please enter your exact reservation code, email, or phone number.")
+            messagebox.showinfo(
+                i18n.t("search_required"),
+                i18n.t("enter_reservation_details"),
+            )
             return
 
         matches = self.hotel.search_reservations(query)
@@ -1433,7 +1551,7 @@ class CustomerPanel(ctk.CTkFrame):
         if not matches:
             label(
                 self.my_reservations_frame,
-                text="No reservations found matching your details.",
+                text=i18n.t("no_reservations_found"),
                 size=theme.TEXT_LEAD,
                 color=theme.MUTED,
                 serif=True
@@ -1479,20 +1597,20 @@ class CustomerPanel(ctk.CTkFrame):
 
         label(
             left_col,
-            text=f"LoftHouse {branch.city}  ·  Room #{res.room_id}  ·  {res.room_name}",
+            text=f"LoftHouse {branch.city}  ·  {i18n.t('room_label')} #{res.room_id}  ·  {i18n.translate(res.room_name)}",
             size=theme.TEXT_BODY
         ).pack(anchor="w", pady=(6, 2))
 
         label(
             left_col,
-            text=f"Guest: {res.guest.full_name}{contact_text}   •   Guests: {res.guests_count}",
+            text=f"{i18n.t('guest_label')}: {res.guest.full_name}{contact_text}   •   {i18n.t('guests_label')}: {res.guests_count}",
             size=theme.TEXT_BODY,
             color=theme.MUTED
         ).pack(anchor="w")
 
         label(
             left_col,
-            text=f"Stay: {res.check_in}  →  {res.check_out}",
+            text=f"{i18n.t('stay_label')}: {res.check_in}  →  {res.check_out}",
             size=theme.TEXT_BODY,
             color=theme.MUTED
         ).pack(anchor="w")
@@ -1502,14 +1620,18 @@ class CustomerPanel(ctk.CTkFrame):
 
         label(
             right_col,
-            text=f"{plural(res.nights, 'night')} × {i18n.format_price(float(res.price_per_night), branch)}",
+            text=i18n.tf(
+                "night_rate",
+                nights=plural(res.nights, "night"),
+                price=i18n.format_price(float(res.price_per_night), branch),
+            ),
             size=theme.TEXT_BODY,
             color=theme.MUTED
         ).pack(anchor="e")
 
         label(
             right_col,
-            text=f"Total: {i18n.format_price(float(res.total_price), branch)}",
+            text=f"{i18n.t('total_label')}: {i18n.format_price(float(res.total_price), branch)}",
             size=theme.TEXT_TITLE - 2,
             weight="bold"
         ).pack(anchor="e", pady=(2, 10))
@@ -1556,7 +1678,9 @@ class CustomerPanel(ctk.CTkFrame):
     def _open_edit_dialog(self, reservation):
         branch = self.branches_by_id.get(reservation.branch_id, self.branch)
         dialog = ctk.CTkToplevel(self)
-        dialog.title(f"Edit Reservation {reservation.reservation_id}")
+        dialog.title(
+            i18n.tf("reservation_edit_title", reservation_id=reservation.reservation_id)
+        )
         dialog.configure(fg_color=theme.BG)
         dialog.resizable(False, False)
         self._center_dialog(dialog, 470, 560)
@@ -1584,14 +1708,14 @@ class CustomerPanel(ctk.CTkFrame):
 
         label(
             summary,
-            text=f"Room #{reservation.room_id} ({reservation.room_name})   •   "
-                 f"Rate: {branch.format_price(reservation.price_per_night)} / night",
+            text=f"{i18n.t('room_label')} #{reservation.room_id} ({i18n.translate(reservation.room_name)})   •   "
+                 f"{i18n.t('rate_label', 'Rate')}: {branch.format_price(reservation.price_per_night)} {i18n.t('per_night')}",
             size=theme.TEXT_BODY
         ).pack(anchor="w", padx=18)
 
         label(
             summary,
-            text=f"Guest: {reservation.guest.full_name}",
+            text=f"{i18n.t('guest_label')}: {reservation.guest.full_name}",
             size=theme.TEXT_BODY,
             color=theme.MUTED
         ).pack(anchor="w", padx=18, pady=(2, 14))
@@ -1660,14 +1784,21 @@ class CustomerPanel(ctk.CTkFrame):
                     new_checkout=new_out
                 )
             except ValueError as err:
-                messagebox.showwarning("Cannot Update", str(err), parent=dialog)
+                messagebox.showwarning(
+                    i18n.t("cannot_update"),
+                    i18n.translate(str(err)),
+                    parent=dialog,
+                )
                 return
 
             dialog.destroy()
             messagebox.showinfo(
-                "Reservation Updated",
-                f"Reservation {updated.reservation_id} has been updated.\n"
-                f"New Total: {branch.format_price(updated.total_price)}"
+                i18n.t("reservation_updated"),
+                i18n.tf(
+                    "reservation_updated_message",
+                    reservation_id=updated.reservation_id,
+                    price=branch.format_price(updated.total_price),
+                )
             )
             self.check_availability()
             self.lookup_entry.delete(0, "end")
@@ -1704,14 +1835,17 @@ class CustomerPanel(ctk.CTkFrame):
 
     def _cancel_reservation(self, reservation_id):
         confirm = messagebox.askyesno(
-            "Cancel Reservation",
-            f"Are you sure you want to cancel reservation {reservation_id}?"
+            i18n.t("cancel_reservation"),
+            i18n.tf("reservation_cancel_confirmation", reservation_id=reservation_id),
         )
         if not confirm:
             return
 
         self.hotel.cancel_reservation(reservation_id)
-        messagebox.showinfo("Cancelled", f"Reservation {reservation_id} has been cancelled.")
+        messagebox.showinfo(
+            i18n.t("cancelled"),
+            i18n.tf("reservation_cancelled_message", reservation_id=reservation_id),
+        )
         self.check_availability()
         if self.lookup_entry.get().strip():
             self._search_reservations()
@@ -1764,7 +1898,7 @@ class CustomerPanel(ctk.CTkFrame):
         ctk.CTkFrame(master=self.footer_bar, fg_color=theme.FIELD, height=1, corner_radius=0).pack(fill="x", pady=(0, 14))
         label(
             self.footer_bar,
-            text=f"© {datetime.date.today().year} Jusuf Inc. All rights reserved.",
+            text=i18n.tf("copyright", year=datetime.date.today().year),
             size=theme.TEXT_SMALL,
             color=theme.MUTED
         ).pack(anchor="e")

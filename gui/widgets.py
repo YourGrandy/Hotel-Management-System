@@ -1,6 +1,7 @@
 from . import theme
 import customtkinter as ctk
 from tkinter import ttk
+from services import i18n
 
 def scale_of(widget):
     """Screen scaling (for example 2.0 on a high resolution laptop)."""
@@ -8,10 +9,10 @@ def scale_of(widget):
 
 def label(parent, text, size=14, color=theme.WHITE, serif=False, weight="normal", **options):
     font = theme.heading(size) if serif else theme.body(size, weight)
-    return ctk.CTkLabel(parent, text=text, text_color=color, font=font, **options)
+    return ctk.CTkLabel(parent, text=i18n.translate(text), text_color=color, font=font, **options)
 
 def entry(parent, text, width=140, height=28, **options):
-    return ctk.CTkEntry(parent, placeholder_text=text, fg_color=theme.FIELD, border_color=theme.MUTED, width=width, height=height,
+    return ctk.CTkEntry(parent, placeholder_text=i18n.translate(text), fg_color=theme.FIELD, border_color=theme.MUTED, width=width, height=height,
                         border_width=1, text_color=theme.WHITE,
                         placeholder_text_color=theme.MUTED, font=theme.body(14), **options)
 def button(parent, text, command, width=140, kind="gold", size=14, weight="bold", **options):
@@ -21,17 +22,18 @@ def button(parent, text, command, width=140, kind="gold", size=14, weight="bold"
         "danger": (theme.RED, theme.RED_HOVER, theme.WHITE),
     }[kind]
     return ctk.CTkButton(parent, command=command, width=width, fg_color=colors[0], hover_color=colors[1],
-                         text_color=colors[2], font=theme.body(size, weight), text=text, **options)
+                         text_color=colors[2], font=theme.body(size, weight), text=i18n.translate(text), **options)
 def text(canvas, x, y, content, size=14, color=theme.WHITE, serif=False, anchor="center", weight='normal', **options):
     font = theme.heading(size) if serif else theme.body(size, weight)
-    return canvas.create_text(x, y, text=content, fill=color, font=font, anchor=anchor, **options)
+    return canvas.create_text(x, y, text=i18n.translate(content), fill=color, font=font, anchor=anchor, **options)
 
 def combo(parent, values, width=200):
-    box = ctk.CTkComboBox(parent, values=values, width=width, height=42, corner_radius=0,
+    display_values = [i18n.translate(value) for value in values]
+    box = ctk.CTkComboBox(parent, values=display_values, width=width, height=42, corner_radius=0,
                           state="readonly", fg_color=theme.FIELD, border_color=theme.MUTED,
                           button_color=theme.GOLD, button_hover_color=theme.GOLD_HOVER,
                           text_color=theme.WHITE, font=theme.body(14))
-    box.set(values[0])
+    box.set(display_values[0])
     return box
 
 def set_text(field, value):
@@ -55,7 +57,10 @@ class Form(ctk.CTkFrame):
             self.inputs[key].pack()
 
     def values(self):
-        return {key: widget.get() for key, widget in self.inputs.items()}
+        return {
+            key: i18n.source_text(widget.get()) if isinstance(widget, ctk.CTkComboBox) else widget.get()
+            for key, widget in self.inputs.items()
+        }
     
     # Here widget is entry or combo widgets from widgets.py
     # CTkEntry.get() returns the text currently in the entry as a Python string. If it's empty returns ""
@@ -64,7 +69,7 @@ class Form(ctk.CTkFrame):
     def set(self, key, value):
         widget = self.inputs[key]
         if isinstance(widget, ctk.CTkComboBox):
-            widget.set(str(value))
+            widget.set(i18n.translate(str(value)))
             # CTkComboBox.set("val") changes the text displayed in the combo box to "val". The string can be outside the dropdown’s values list.
         else:
             set_text(widget, value)
@@ -87,12 +92,13 @@ class Table(ctk.CTkFrame):
                   foreground=[("selected", theme.BG)])
         style.map("Hotel.Treeview.Heading", background=[("active", theme.FIELD)])
 
-        names = [title for title, _ in columns]
+        names = [i18n.translate(title) for title, _ in columns]
         self.tree = ttk.Treeview(self, columns=names, show="headings", height=height,
                                  style="Hotel.Treeview", selectmode="browse")
         for title, width in columns:
-            self.tree.heading(title, text=title)
-            self.tree.column(title, width=int(width * scale), anchor="center")
+            localized_title = i18n.translate(title)
+            self.tree.heading(localized_title, text=localized_title)
+            self.tree.column(localized_title, width=int(width * scale), anchor="center")
         bar = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=bar.set)
         self.tree.pack(side="left", fill="both", expand=True)

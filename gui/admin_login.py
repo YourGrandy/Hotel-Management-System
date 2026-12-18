@@ -3,6 +3,7 @@ import customtkinter as ctk
 from PIL import Image
 from . import theme
 from .widgets import label, entry, button
+from services import i18n
 
 class AdminLogin(ctk.CTkFrame):
     def __init__(self, master, hotel):
@@ -37,4 +38,7 @@ class AdminLogin(ctk.CTkFrame):
             self.hotel.show('admin')
         else:
             self.password.delete(0, 'end')
-            messagebox.showerror("Login failed", "Wrong username or password")
+            messagebox.showerror(
+                i18n.translate("Login failed"),
+                i18n.translate("Wrong username or password"),
+            )

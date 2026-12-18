@@ -11,11 +11,17 @@ def create_lang_currency_bar(parent, on_change) -> ctk.CTkFrame:
 
     def on_lang(val: str):
         i18n.set_lang(val.lower())
+        lang_seg.set(i18n.get_lang().upper())
         if on_change:
             on_change()
 
     def on_curr(val: str):
-        mapping = {"Local": "BRANCH", "USD $": "USD", "TRY ₺": "TRY", "EUR €": "EUR"}
+        mapping = {
+            i18n.t("local_currency"): "BRANCH",
+            "USD $": "USD",
+            "TRY ₺": "TRY",
+            "EUR €": "EUR",
+        }
         i18n.set_currency(mapping.get(val, "BRANCH"))
         if on_change:
             on_change()
@@ -38,10 +44,12 @@ def create_lang_currency_bar(parent, on_change) -> ctk.CTkFrame:
     lang_seg.set(i18n.get_lang().upper())
     lang_seg.pack(side="left", padx=(0, 8))
 
-    cur_rev = {"BRANCH": "Local", "USD": "USD $", "TRY": "TRY ₺", "EUR": "EUR €"}
+    local_label = i18n.t("local_currency")
+    currency_options = [local_label, "USD $", "TRY ₺", "EUR €"]
+    cur_rev = {"BRANCH": local_label, "USD": "USD $", "TRY": "TRY ₺", "EUR": "EUR €"}
     curr_menu = ctk.CTkOptionMenu(
         bar,
-        values=["Local", "USD $", "TRY ₺", "EUR €"],
+        values=currency_options,
         command=on_curr,
         width=92,
         height=28,

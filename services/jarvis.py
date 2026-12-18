@@ -53,6 +53,9 @@ MONTHS_TR = {
 DAYS_TR = [
     "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"
 ]
+DAYS_EN = [
+    "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"
+]
 
 TYPE_LABELS_TR = {
     "single": "Tek Kişilik",
@@ -184,43 +187,47 @@ class JarvisAssistant:
                 pass
 
     def _clean_for_speech(self, text: str) -> str:
-        month_names_tr = [
-            "", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
-            "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"
-        ]
+        use_en = i18n.get_lang() == "en"
+        month_names = (
+            ["", "January", "February", "March", "April", "May", "June", "July",
+             "August", "September", "October", "November", "December"]
+            if use_en
+            else ["", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
+                  "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
+        )
 
-        def _iso_to_tr(m):
+        def _iso_to_month(m):
             try:
                 mo = int(m.group(2))
                 dy = int(m.group(3))
-                return f"{dy} {month_names_tr[mo]}"
+                return f"{month_names[mo]} {dy}" if use_en else f"{dy} {month_names[mo]}"
             except Exception:
                 return m.group(0)
 
         spoken = text
-        spoken = re.sub(r"\b(\d{4})-(\d{2})-(\d{2})\b", _iso_to_tr, spoken)
-        spoken = re.sub(r"\$(\d+(?:,\d{3})*(?:\.\d+)?)", r"\1 dolar", spoken)
-        spoken = re.sub(r"(\d+(?:,\d{3})*(?:\.\d+)?)\s*₺", r"\1 TL", spoken)
-        spoken = re.sub(r"€(\d+(?:,\d{3})*(?:\.\d+)?)", r"\1 euro", spoken)
-        spoken = re.sub(r"%(\d+)\.0\b", r"yüzde \1", spoken)
-        spoken = re.sub(r"%(\d+(?:\.\d+)?)", r"yüzde \1", spoken)
-        spoken = spoken.replace("7/24", "yedi yirmi dört")
+        spoken = re.sub(r"\b(\d{4})-(\d{2})-(\d{2})\b", _iso_to_month, spoken)
+        if use_en:
+            spoken = re.sub(r"\$(\d+(?:,\d{3})*(?:\.\d+)?)", r"\1 dollars", spoken)
+            spoken = re.sub(r"(\d+(?:,\d{3})*(?:\.\d+)?)\s*₺", r"\1 Turkish lira", spoken)
+            spoken = re.sub(r"€(\d+(?:,\d{3})*(?:\.\d+)?)", r"\1 euros", spoken)
+            spoken = re.sub(r"%(\d+)\.0\b", r"\1 percent", spoken)
+            spoken = re.sub(r"%(\d+(?:\.\d+)?)", r"\1 percent", spoken)
+        else:
+            spoken = re.sub(r"\$(\d+(?:,\d{3})*(?:\.\d+)?)", r"\1 dolar", spoken)
+            spoken = re.sub(r"(\d+(?:,\d{3})*(?:\.\d+)?)\s*₺", r"\1 TL", spoken)
+            spoken = re.sub(r"€(\d+(?:,\d{3})*(?:\.\d+)?)", r"\1 euro", spoken)
+            spoken = re.sub(r"%(\d+)\.0\b", r"yüzde \1", spoken)
+            spoken = re.sub(r"%(\d+(?:\.\d+)?)", r"yüzde \1", spoken)
+            spoken = spoken.replace("7/24", "yedi yirmi dört")
         spoken = spoken.replace("\n", ". ")
-        spoken = spoken.replace("•", "").replace("—", ", ").replace("→", " ile ")
-        spoken = spoken.replace("|", ", ").replace("✦", "").replace("★", " yıldız ").replace("#", "numara ")
+        spoken = spoken.replace("•", "").replace("—", ", ")
+        spoken = spoken.replace("→", " to " if use_en else " ile ")
+        spoken = spoken.replace("|", ", ").replace("✦", "")
+        spoken = spoken.replace("★", " stars " if use_en else " yıldız ")
+        spoken = spoken.replace("#", "number " if use_en else "numara ")
         spoken = re.sub(r"\.{2,}", ".", spoken)
         spoken = re.sub(r"\s+", " ", spoken).strip()
         return spoken
-
-    def _is_english_text(self, text: str) -> bool:
-        if re.search(r"[çğıöşüÇĞİÖŞÜ]", text):
-            return False
-        en_hits = sum(
-            1
-            for w in ("sir", "room", "available", "service", "systems", "online", "hotel", "panel")
-            if w in text.lower()
-        )
-        return en_hits >= 1
 
     def _play_mp3(self, mp3_path: str, my_gen: int) -> bool:
         if my_gen != self._speak_gen:
@@ -288,13 +295,15 @@ class JarvisAssistant:
             except Exception:
                 pass
 
-    def _speak_windows_sapi(self, spoken: str):
+    def _speak_windows_sapi(self, spoken: str, use_en: bool):
         b64 = base64.b64encode(spoken.encode("utf-8")).decode("ascii")
         ps_script = (
             "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
             "Add-Type -AssemblyName System.Speech; "
             "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
-            "try { $s.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::Male) } catch {}; "
+            f"try {{ $s.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::Male, "
+            f"[System.Speech.Synthesis.VoiceAge]::Adult, 0, "
+            f"[System.Globalization.CultureInfo]::GetCultureInfo('{ 'en-US' if use_en else 'tr-TR' }')) }} catch {{}}; "
             "$s.Rate = 2; "
             f"$txt = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{b64}')); "
             "$s.Speak($txt)"
@@ -362,7 +371,7 @@ class JarvisAssistant:
             return
 
         spoken = self._clean_for_speech(text)
-        use_en = self._is_english_text(spoken)
+        use_en = i18n.get_lang() == "en"
         sys_name = platform.system()
 
         with self._speak_lock:
@@ -382,7 +391,7 @@ class JarvisAssistant:
                 if sys_name == "Darwin" and shutil.which("say"):
                     self._speak_macos_baritone(spoken, use_en, my_gen)
                 elif sys_name == "Windows":
-                    self._speak_windows_sapi(spoken)
+                    self._speak_windows_sapi(spoken, use_en)
             except Exception:
                 pass
             finally:
@@ -399,13 +408,14 @@ class JarvisAssistant:
 
     # ── WAV -> Metin Dönüştürücü (macOS Konuşma Tanıma TCC Engeline Takılmaz!) ─
     @staticmethod
-    def _transcribe_wav(wav_path: str, locale: str = "tr-TR") -> tuple[bool, str]:
+    def _transcribe_wav(wav_path: str, locale: str | None = None) -> tuple[bool, str]:
+        locale = locale or i18n.speech_locale()
         try:
             with open(wav_path, "rb") as f:
                 wav_bytes = f.read()
         except OSError:
             logger.exception("Could not read captured audio file: %s", wav_path)
-            return False, "Ses dosyası okunamadı."
+            return False, i18n.t("mic_file_unreadable")
         finally:
             try:
                 os.remove(wav_path)
@@ -414,7 +424,7 @@ class JarvisAssistant:
 
         if len(wav_bytes) <= 44:
             logger.warning("Captured audio file contains no PCM audio: %s", wav_path)
-            return False, "Ses algılanmadı."
+            return False, i18n.t("mic_no_audio")
 
         pcm_bytes = wav_bytes[44:]
         params = urllib.parse.urlencode({
@@ -459,11 +469,11 @@ class JarvisAssistant:
 
         if last_exc is not None:
             logger.error("Speech recognition request failed: %s", last_exc)
-            return False, f"Ses tanıma bağlantı hatası: {last_exc}"
+            return False, i18n.tf("speech_connection_error", error=last_exc)
 
         if not body.strip():
             logger.warning("Speech recognition returned an empty response.")
-            return False, "Ses anlaşılamadı, lütfen biraz daha net konuşun."
+            return False, i18n.t("speech_unrecognized")
 
         for line in body.splitlines():
             line = line.strip()
@@ -480,7 +490,7 @@ class JarvisAssistant:
                 if alts and alts[0].get("transcript"):
                     return True, str(alts[0]["transcript"]).strip()
 
-        return False, "Ses anlaşılamadı."
+        return False, i18n.t("speech_unrecognized")
 
     # ── Arka Plan Sesli Komut Dinleyici (Chatbot Açılmadan Çalışır) ──────────
     def pause_bg_listener(self):
@@ -538,7 +548,15 @@ class JarvisAssistant:
         if proc is not None:
             self._stop_child_process(proc, "background microphone process")
 
-    def start_bg_listener(self, on_utterance, on_status=None, on_ready=None, on_hearing=None, locale: str = "tr-TR"):
+    def start_bg_listener(
+        self,
+        on_utterance,
+        on_status=None,
+        on_ready=None,
+        on_hearing=None,
+        locale: str | None = None,
+    ):
+        locale = locale or i18n.speech_locale()
         self.stop_bg_listener()
         if not self.bg_listen_enabled:
             return
@@ -546,13 +564,13 @@ class JarvisAssistant:
         if sys_name == "Darwin":
             if not MIC_BIN.exists():
                 if on_status:
-                    on_status("Mikrofon modülü bulunamadı.")
+                    on_status(i18n.t("mic_module_missing"))
                 return
             cmd = [str(MIC_BIN), "--bg"]
         elif sys_name == "Windows":
             if not WIN_MIC_PS1.exists():
                 if on_status:
-                    on_status("Windows mikrofon modülü (win_mic.ps1) bulunamadı.")
+                    on_status(i18n.t("windows_mic_missing"))
                 return
             cmd = [
                 "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
@@ -633,14 +651,14 @@ class JarvisAssistant:
                             on_utterance(text)
                     elif ev == "error":
                         reported_error = True
-                        message = str(data.get("message", "Mikrofon hatası"))
+                        message = str(data.get("message") or i18n.t("mic_service_error"))
                         logger.error("Background microphone error: %s", message)
                         if on_status:
                             on_status(message)
             except Exception as exc:
                 logger.exception("Background microphone listener failed.")
                 if on_status and not self._bg_stop_event.is_set():
-                    on_status(f"Mikrofon hatası: {exc}")
+                    on_status(i18n.tf("listening_error", error=exc))
             finally:
                 if proc is not None:
                     if proc.poll() is None:
@@ -653,8 +671,7 @@ class JarvisAssistant:
                         )
                         if on_status:
                             on_status(
-                                f"Mikrofon servisi se zaustavio (kod {return_code}). "
-                                "Provjerite dozvole i log."
+                                i18n.tf("mic_service_stopped", code=return_code)
                             )
                 if self._bg_listen_proc is proc:
                     self._bg_listen_proc = None
@@ -668,10 +685,14 @@ class JarvisAssistant:
         if proc is not None:
             self._stop_child_process(proc, "push-to-talk microphone process")
 
-    def start_push_to_talk(self, locale: str = "tr-TR", max_seconds: int = 25) -> tuple[bool, str]:
+    def start_push_to_talk(
+        self,
+        locale: str | None = None,
+        max_seconds: int = 25,
+    ) -> tuple[bool, str]:
         self.stop_speaking()
         self.stop_listening()
-        self._ptt_locale = locale
+        self._ptt_locale = locale or i18n.speech_locale()
         sys_name = platform.system()
 
         if sys_name == "Darwin" and MIC_BIN.exists():
@@ -687,7 +708,7 @@ class JarvisAssistant:
             except Exception as exc:
                 logger.exception("Could not start the microphone helper.")
                 self._listen_proc = None
-                return False, f"Mikrofon başlatılamadı: {exc}"
+                return False, i18n.tf("mic_start_failed", error=exc)
 
         if sys_name == "Windows" and WIN_MIC_PS1.exists():
             try:
@@ -709,16 +730,16 @@ class JarvisAssistant:
             except Exception as exc:
                 logger.exception("Could not start the Windows microphone helper.")
                 self._listen_proc = None
-                return False, f"Windows mikrofon başlatılamadı: {exc}"
+                return False, i18n.tf("windows_mic_start_failed", error=exc)
 
-        return False, "Sesli dinleme bu sistemde desteklenmiyor; yazılı olarak sorabilirsiniz."
+        return False, i18n.t("mic_not_supported")
 
     def finish_push_to_talk(self) -> tuple[bool, str]:
         proc = self._listen_proc
         if proc is None:
             return False, ""
         sys_name = platform.system()
-        locale = getattr(self, "_ptt_locale", "tr-TR")
+        locale = getattr(self, "_ptt_locale", i18n.speech_locale())
         try:
             if proc.stdin and not proc.stdin.closed:
                 try:
@@ -739,28 +760,28 @@ class JarvisAssistant:
                     logger.warning("Push-to-talk helper emitted invalid JSON: %s", ln)
                     continue
                 if payload.get("event") == "error":
-                    message = str(payload.get("message") or "Mikrofon hatası")
+                    message = str(payload.get("message") or i18n.t("mic_service_error"))
                     logger.error("Push-to-talk microphone error: %s", message)
                     return False, message
                 if "ok" in payload:
                     if payload.get("ok") and payload.get("wav"):
                         return self._transcribe_wav(str(payload["wav"]), locale=locale)
-                    message = str(payload.get("error") or payload.get("message") or "Ses algılanmadı.")
+                    message = str(payload.get("error") or payload.get("message") or i18n.t("mic_no_audio"))
                     logger.warning("Push-to-talk returned no audio: %s", message)
                     return False, message
             if proc.returncode not in (0, None):
                 logger.error("Push-to-talk helper exited with code %s.", proc.returncode)
             if sys_name == "Windows":
-                return False, "Windows mikrofon erişimi kapalı olabilir (Ayarlar > Gizlilik > Mikrofon)."
-            return False, "Mikrofon izni gerekli (Sistem Ayarları > Gizlilik > Mikrofon > PyCharm)."
+                return False, i18n.t("windows_mic_permission")
+            return False, i18n.t("mic_permission")
         except subprocess.TimeoutExpired:
             logger.error("Push-to-talk microphone process timed out.")
             self.stop_listening()
-            return False, "Dinleme zaman aşımına uğradı."
+            return False, i18n.t("listening_timeout")
         except Exception as exc:
             logger.exception("Push-to-talk microphone processing failed.")
             self.stop_listening()
-            return False, f"Dinleme hatası: {exc}"
+            return False, i18n.tf("listening_error", error=exc)
 
     # ── Yardımcı Ayrıştırıcılar ──────────────────────────────────────────────
     def _extract_dates(self, q: str) -> tuple[datetime.date, datetime.date, bool]:
@@ -824,9 +845,15 @@ class JarvisAssistant:
         return start, start + datetime.timedelta(days=nights), explicit
 
     def _extract_guests(self, q: str) -> tuple[int, bool]:
-        m = re.search(r"\b(\d+)\s*(?:kişi|kisi|kişilik|kisilik|misafir|guest)\b", q)
+        m = re.search(r"\b(\d+)\s*(?:kişi|kisi|kişilik|kisilik|misafir|guests?|people|persons?)\b", q)
         if m:
             return max(1, min(10, int(m.group(1)))), True
+        if any(k in q for k in ("my family", "with my family", "family of four")):
+            return 4, True
+        if any(k in q for k in ("with my partner", "with my wife", "with my husband", "couple")):
+            return 2, True
+        if any(k in q for k in ("by myself", "alone", "just me")):
+            return 1, True
         if any(k in q for k in ("ailemle", "ailece", "dört kişi", "dort kisi")):
             return 4, True
         if any(k in q for k in ("üç kişi", "uc kisi")):
@@ -858,7 +885,7 @@ class JarvisAssistant:
         m = re.search(r"\b(\d{2,4})\s*(?:dolar|\$|usd)\b", q)
         if m:
             return float(m.group(1))
-        m2 = re.search(r"(?:bütçe|butce|en fazla|maksimum|max)\D{0,10}(\d{2,4})\b", q)
+        m2 = re.search(r"(?:bütçe|butce|en fazla|maksimum|max|budget|up to|under|maximum)\D{0,10}(\d{2,4})\b", q)
         if m2:
             return float(m2.group(1))
         return None
@@ -910,7 +937,381 @@ class JarvisAssistant:
         for h_word, h_val in hundreds.items():
             for o_word, o_val in ones.items():
                 out = re.sub(rf"\b{h_word}\s+{o_word}\b", str(h_val + o_val), out)
+        english_numbers = {
+            "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+            "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+        }
+        for word, value in english_numbers.items():
+            out = re.sub(
+                rf"\b{word}\s+(?=(?:nights?|guests?|people|persons?)\b)",
+                f"{value} ",
+                out,
+            )
         return out
+
+    def _respond_english(self, raw: str) -> tuple[str, dict | None]:
+        """Handle English commands and produce English replies without changing action payloads."""
+        q = self._normalize_spoken_numbers(raw.lower().strip())
+        branch = self._current_branch()
+        mentioned_branch_id = self._extract_branch_id(q)
+
+        if any(k in q for k in ("switch to turkish", "switch to türkçe", "turkish mode")):
+            i18n.set_lang("tr")
+            return self._reply(
+                "Arayüz dili Türkçe olarak ayarlandı.",
+                "Arayüzü Türkçe yaptım.",
+                {"refresh": True},
+            )
+        if any(k in q for k in ("switch to english", "english mode")):
+            return self._reply("The interface is already in English.")
+
+        if any(k in q for k in ("mute", "be quiet", "turn off voice")):
+            self.voice_enabled = False
+            self.stop_speaking()
+            return self._reply("Voice responses are off. Say 'unmute' to turn them back on.", "")
+        if any(k in q for k in ("unmute", "turn on voice", "enable voice")):
+            self.voice_enabled = True
+            return self._reply("Voice responses are on.", "Voice responses are enabled. I'm listening.")
+
+        if any(k in q for k in ("set currency to try", "show prices in try", "turkish lira")):
+            i18n.set_currency("TRY")
+            return self._reply("Prices are now shown in TRY (₺).", "I changed the currency to Turkish lira.", {"refresh": True})
+        if any(k in q for k in ("set currency to eur", "show prices in eur", "show euros")):
+            i18n.set_currency("EUR")
+            return self._reply("Prices are now shown in EUR (€).", "I changed the currency to euros.", {"refresh": True})
+        if any(k in q for k in ("set currency to usd", "show prices in usd", "show dollars")):
+            i18n.set_currency("USD")
+            return self._reply("Prices are now shown in USD ($).", "I changed the currency to dollars.", {"refresh": True})
+
+        if any(k in q for k in ("directions", "how do i get there", "route to")):
+            target = self.hotel.get_branch(mentioned_branch_id) if mentioned_branch_id else branch
+            return self._reply(
+                f"Opening Google Maps directions to LoftHouse {target.city} ({target.address}).",
+                f"Opening directions to LoftHouse {target.city}.",
+                {"map_action": {"type": "directions", "branch_id": target.id}},
+            )
+        if any(k in q for k in ("open google maps", "show on map", "open map")):
+            target = self.hotel.get_branch(mentioned_branch_id) if mentioned_branch_id else branch
+            return self._reply(
+                f"Opening LoftHouse {target.city} in Google Maps.",
+                f"Opening the {target.city} location in Google Maps.",
+                {"map_action": {"type": "open_gmaps", "branch_id": target.id}},
+            )
+        if any(k in q for k in ("zoom in", "zoom closer")):
+            return self._reply(
+                "Zooming in on the map.",
+                "Zooming in on the map.",
+                {"map_action": {"type": "zoom", "delta": 2, "branch_id": mentioned_branch_id}},
+            )
+        if any(k in q for k in ("zoom out", "zoom farther")):
+            return self._reply(
+                "Zooming out on the map.",
+                "Zooming out on the map.",
+                {"map_action": {"type": "zoom", "delta": -2, "branch_id": mentioned_branch_id}},
+            )
+        if any(k in q for k in ("satellite view", "switch to satellite", "hybrid view")):
+            layer = "hybrid" if "hybrid" in q else "satellite"
+            return self._reply(
+                f"Switching the map to {layer} view.",
+                f"Showing the {layer} map layer.",
+                {"map_action": {"type": "layer", "layer": layer}},
+            )
+        if any(k in q for k in ("world map", "reset the map", "show the world")):
+            return self._reply(
+                "Resetting the map to the world view.",
+                "Showing the world map.",
+                {"map_action": {"type": "world"}},
+            )
+
+        if mentioned_branch_id and any(
+            word in q for word in ("switch", "go to", "change to", "open", "select", "show")
+        ):
+            target = self.hotel.get_branch(mentioned_branch_id)
+            return self._reply(
+                f"Switching to the LoftHouse {target.city} branch in {target.country}.",
+                f"Opening the {target.city} branch.",
+                {"set_branch": mentioned_branch_id},
+            )
+
+        if any(k in q for k in ("customer panel", "search rooms", "book a room")):
+            return self._reply("Opening the customer panel.", "Opening the customer panel.", {"navigate": "customer"})
+        if any(k in q for k in ("admin panel", "administration", "admin login")):
+            destination = "admin" if self.hotel.isAdmin else "login"
+            return self._reply(
+                "Opening the admin panel." if destination == "admin" else "Opening the admin login screen.",
+                "Opening the administration area.",
+                {"navigate": destination},
+            )
+        if any(k in q for k in ("home page", "welcome screen", "go home")):
+            return self._reply("Returning to the welcome screen.", "Returning home.", {"navigate": "welcome"})
+
+        code_match = re.search(r"\blh-[a-z0-9]{4,10}\b", q)
+        email_match = re.search(r"\b[^@\s]+@[^@\s]+\.[^@\s]+\b", q)
+        if any(k in q for k in ("receipt", "qr", "invoice", "pdf")):
+            target_code = code_match.group(0).upper() if code_match else self.context.get("last_res_id")
+            reservation = self.hotel.get_reservation(target_code) if target_code else None
+            if reservation:
+                self.context["last_res_id"] = reservation.reservation_id
+                return self._reply(
+                    f"Opening the PDF receipt and reception QR code for reservation {reservation.reservation_id}.",
+                    "Opening your reservation receipt and QR code.",
+                    {"show_receipt": reservation.reservation_id},
+                )
+            return self._reply(
+                "Enter your reservation code (for example, LH-7B3200) to open its PDF receipt and QR code.",
+                "Share your reservation code and I'll open the receipt.",
+            )
+        if code_match or email_match:
+            token = code_match.group(0).upper() if code_match else email_match.group(0)
+            matches = self.hotel.search_reservations(token)
+            if not matches:
+                return self._reply(f"I couldn't find a reservation for {token}.")
+            self.context["last_res_id"] = matches[-1].reservation_id
+            lines = []
+            for reservation in matches[:3]:
+                location = self.hotel.get_branch(reservation.branch_id)
+                lines.append(
+                    f"{reservation.reservation_id} — {location.city}, room #{reservation.room_id} "
+                    f"({i18n.translate(reservation.room_name)}), {reservation.guest.full_name}, "
+                    f"{reservation.check_in} to {reservation.check_out}, "
+                    f"total {self._fmt(reservation.total_price, location)} "
+                    f"({i18n.status_label(reservation.status)})."
+                )
+            lines.append("Type 'open receipt' to view the PDF receipt and QR code.")
+            return self._reply("\n".join(lines), "I found your reservation and displayed its details.")
+
+        if any(
+            k in q
+            for k in (
+                "where are your branches",
+                "what branches do you have",
+                "our branches",
+                "hotel locations",
+                "branch locations",
+            )
+        ):
+            branches = self.hotel.load_branches()
+            locations = "\n".join(
+                f"• {item.city}, {item.country} — {item.address} | Phone: {item.phone}"
+                for item in branches
+            )
+            return self._reply(
+                f"LoftHouse Boutique Hotels — {len(branches)} international locations:\n{locations}"
+            )
+
+        if mentioned_branch_id and any(k in q for k in ("address", "phone", "location", "where is")):
+            target = self.hotel.get_branch(mentioned_branch_id)
+            return self._reply(
+                f"LoftHouse {target.city}, {target.country}:\n"
+                f"Address: {target.address}\nPhone: {target.phone}\n"
+                f"Local currency: {target.currency} ({target.symbol.strip()})."
+            )
+
+        if any(k in q for k in ("reviews", "ratings", "customer support", "support team")):
+            average, count = self.hotel.average_rating()
+            review_text = (
+                f"Our average rating is {average:.1f} ★ from {count} guest reviews."
+                if count
+                else "We do not have guest reviews yet."
+            )
+            return self._reply(
+                f"LoftHouse guest reviews and 24/7 support:\n{review_text}\n"
+                "Use the Reviews & Support section to leave a rating or contact our team."
+            )
+
+        if any(k in q for k in ("occupancy", "revenue", "statistics", "hotel stats")):
+            day, _, _ = self._extract_dates(q)
+            occupancy = self.hotel.occupancy(day)
+            stats = self.hotel.statistics()
+            return self._reply(
+                f"Occupancy on {day.isoformat()}: {occupancy['rate']}% "
+                f"({occupancy['occupied']} of {occupancy['total']} rooms occupied; "
+                f"{occupancy['free']} free).\n"
+                f"Active reservations: {stats['active']} · Checked in: {stats['checked_in']} · "
+                f"Checked out: {stats['checked_out']} · Cancelled: {stats['cancelled']}.\n"
+                f"Revenue: {self._fmt(stats['revenue'])} · Average rating: {stats['avg_rating']:.1f} ★ · "
+                f"Open support tickets: {stats['open_tickets']}."
+            )
+
+        check_in, check_out, _ = self._extract_dates(q)
+        today = datetime.date.today()
+        if check_in < today:
+            check_in = today
+            check_out = max(check_out, check_in + datetime.timedelta(days=1))
+        guests, has_guests = self._extract_guests(q)
+        room_number = re.search(r"(?<!\d)([1-9]\d{2})(?!\d)", q)
+        booking_intent = any(
+            word in q for word in (
+                "book", "reserve", "make a reservation", "rent a room",
+                "i want a room", "stay at",
+            )
+        )
+
+        if booking_intent:
+            target_branch_id = mentioned_branch_id or (branch.id if branch else DEFAULT_BRANCH_ID)
+            target_branch = self.hotel.get_branch(target_branch_id)
+            if not has_guests and self.context.get("last_guests"):
+                guests = self.context["last_guests"]
+
+            if room_number:
+                wanted_id = room_number.group(1)
+                available = [
+                    room for room, free in self.hotel.get_rooms_with_availability(
+                        check_in, check_out, target_branch_id
+                    ) if free
+                ]
+                selected = next((room for room in available if str(room.id) == wanted_id), None)
+                if selected is None:
+                    return self._reply(
+                        f"Room #{wanted_id} in {target_branch.city} is unavailable for those dates or does not exist.",
+                        f"Room {wanted_id} is unavailable.",
+                        {"navigate": "customer", "set_branch": target_branch_id},
+                    )
+                guests = min(guests, selected.capacity)
+            else:
+                available = self.hotel.get_available_rooms(guests, check_in, check_out, target_branch_id)
+                if not available:
+                    return self._reply(
+                        f"I couldn't find an available room for {guests} guests from "
+                        f"{check_in.isoformat()} to {check_out.isoformat()} in {target_branch.city}."
+                    )
+                room_type = self._extract_room_type(q) or self.context.get("last_room_type")
+                selected = next(
+                    (room for room in available if room.name.lower() == room_type),
+                    None,
+                ) if room_type else None
+                selected = selected or available[0]
+
+            quote = self.hotel.calculate_stay_price(selected.price, check_in, check_out)
+            room_name = i18n.translate(TYPE_LABELS_TR.get(selected.name.lower(), selected.name))
+            self.context.update({
+                "last_room_type": selected.name.lower(),
+                "last_guests": guests,
+                "last_checkin": check_in,
+                "last_checkout": check_out,
+                "last_room_id": selected.id,
+            })
+            return self._reply(
+                f"LoftHouse {target_branch.city} — {room_name} room #{selected.id}: "
+                f"{check_in.isoformat()} to {check_out.isoformat()} "
+                f"({quote['nights']} nights, {guests} guests, total {self._fmt(quote['total'], target_branch)}). "
+                "Opening the booking form.",
+                f"Opening the booking form for room {selected.id}.",
+                {
+                    "start_booking": {
+                        "room_id": selected.id,
+                        "checkin": check_in.isoformat(),
+                        "checkout": check_out.isoformat(),
+                        "guests": guests,
+                        "branch_id": target_branch_id,
+                    }
+                },
+            )
+
+        if any(k in q for k in ("available rooms", "rooms available", "vacancies", "free rooms")):
+            target_branch_id = mentioned_branch_id or (branch.id if branch else DEFAULT_BRANCH_ID)
+            target_branch = self.hotel.get_branch(target_branch_id)
+            rooms = self.hotel.get_available_rooms(guests, check_in, check_out, target_branch_id)
+            if not rooms:
+                return self._reply(f"No rooms are available in {target_branch.city} for those dates.")
+            grouped = defaultdict(list)
+            for room in rooms:
+                grouped[room.name].append(room)
+            rows = [
+                f"• {i18n.translate(TYPE_LABELS_TR.get(kind.lower(), kind))}: "
+                f"{len(items)} rooms, from {self._fmt(items[0].price, target_branch)} per night"
+                for kind, items in grouped.items()
+            ]
+            return self._reply(
+                f"Available rooms in {target_branch.city}, {check_in.isoformat()} to {check_out.isoformat()}:\n"
+                + "\n".join(rows)
+            )
+
+        if any(k in q for k in ("suggest", "recommend", "which room", "best room", "cheapest room")):
+            target_branch_id = mentioned_branch_id or (branch.id if branch else DEFAULT_BRANCH_ID)
+            target_branch = self.hotel.get_branch(target_branch_id)
+            available = self.hotel.get_available_rooms(guests, check_in, check_out, target_branch_id)
+            if not available:
+                return self._reply(f"No suitable rooms are available in {target_branch.city} for those dates.")
+            room_type = "family" if guests >= 3 else ("double" if guests == 2 else None)
+            selected = next((room for room in available if room.name.lower() == room_type), None)
+            selected = selected or min(available, key=lambda room: room.price)
+            quote = self.hotel.calculate_stay_price(selected.price, check_in, check_out)
+            self.context.update({
+                "last_room_type": selected.name.lower(),
+                "last_guests": guests,
+                "last_checkin": check_in,
+                "last_checkout": check_out,
+                "last_room_id": selected.id,
+            })
+            return self._reply(
+                f"I recommend the {i18n.translate(TYPE_LABELS_TR.get(selected.name.lower(), selected.name))} "
+                f"room #{selected.id} in {target_branch.city}: {quote['nights']} nights for "
+                f"{self._fmt(quote['total'], target_branch)}.",
+                f"Room {selected.id} is a good match for your stay.",
+            )
+
+        if any(k in q for k in ("amenities", "services", "wifi", "wi-fi", "breakfast", "parking", "pool", "spa")):
+            return self._reply(
+                "LoftHouse offers free high-speed Wi-Fi and workspaces, 24/7 reception, QR-code check-in, "
+                "room service, buffet breakfast (07:30–10:30), private parking, and airport transfers."
+            )
+        if any(k in q for k in ("check-in time", "check in time", "check-out time", "check out time")):
+            return self._reply(
+                "Check-in starts at 14:00. Check-out is by 12:00. Use your QR code for express check-in."
+            )
+        if any(k in q for k in ("pet", "pets", "dog", "cat")):
+            return self._reply(
+                "Small pets (cats or dogs up to 10 kg) are accepted at LoftHouse branches when arranged in advance."
+            )
+        if any(k in q for k in ("smoking", "smoke")):
+            return self._reply(
+                "All rooms are non-smoking. Please use the terrace or designated outdoor areas."
+            )
+        if any(k in q for k in ("payment", "credit card", "cancellation policy", "free cancellation")):
+            return self._reply(
+                "We accept Visa, Mastercard, Troy, and cash. Reservations can be cancelled or changed free of charge "
+                "up to 24 hours before check-in."
+            )
+
+        if any(k in q for k in ("room price", "room prices", "how much", "cost of a room", "room rate")):
+            target = self.hotel.get_branch(mentioned_branch_id) if mentioned_branch_id else branch
+            grouped = defaultdict(list)
+            for room in self.hotel.load_rooms():
+                grouped[room.name].append(room)
+            rows = [
+                f"• {i18n.translate(TYPE_LABELS_TR.get(kind.lower(), kind))}: "
+                f"{self._fmt(items[0].price, target)} per night, capacity {items[0].capacity}"
+                for kind, items in grouped.items()
+            ]
+            return self._reply(
+                f"LoftHouse {target.city} room rates (before seasonal adjustments):\n"
+                + "\n".join(rows)
+            )
+
+        if any(k in q for k in ("describe the hotel", "about the hotel", "hotel information")):
+            branches = self.hotel.load_branches()
+            return self._reply(
+                f"LoftHouse Boutique Hotels is a modern boutique hotel group with {len(branches)} "
+                "international branches, four room categories, seasonal pricing, online reservations, "
+                "PDF/QR receipts, and 24/7 guest support."
+            )
+
+        if any(k in q for k in ("who are you", "what can you do", "help", "commands")):
+            return self._reply(
+                "I can help with room suggestions, availability and bookings; branch details; map directions and zoom; "
+                "reservation lookup and PDF/QR receipts; occupancy and hotel information."
+            )
+        if any(k in q for k in ("hello", "hi", "hey", "good morning", "good evening")):
+            return self._reply(
+                "Hello, I'm LoftHouse Jarvis. Ask me to find a room, check availability, open directions, or show a receipt.",
+                "Hello, how can I help?",
+            )
+        if any(k in q for k in ("thank you", "thanks")):
+            return self._reply("You're welcome. I'm always here to help.")
+        return self._reply(
+            "I didn't quite understand. Try asking about rooms, availability, bookings, branches, directions, or help."
+        )
 
     def respond_background(self, user_text: str) -> tuple[str | None, dict | None]:
         """Arka plan dinlemede sadece gerçek aksiyon komutlarını çalıştırır; rastgele sohbeti yoksayar."""
@@ -925,6 +1326,8 @@ class JarvisAssistant:
     # ── Ana Bilgilendirme + Chatbot Motoru ───────────────────────────────────
     def respond(self, user_text: str) -> tuple[str, dict | None]:
         raw = (user_text or "").strip()
+        if i18n.get_lang() == "en":
+            return self._respond_english(raw)
         if not raw:
             return self._reply(
                 "Otel hakkında bilgi sorabilir, şube değiştirebilir, PDF/QR fiş açabilir veya rezervasyon başlatabilirsiniz.",

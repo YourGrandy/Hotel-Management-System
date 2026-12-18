@@ -7,6 +7,7 @@ import customtkinter as ctk
 from gui import theme
 from gui.receipt_dialog import show_receipt_dialog
 from services.jarvis import JarvisAssistant
+from services import i18n
 
 
 class JarvisOverlay:
@@ -16,6 +17,7 @@ class JarvisOverlay:
         self.root = root
         self.hotel = hotel
         self.assistant = JarvisAssistant(hotel)
+        self._language = i18n.get_lang()
         self.is_open = False
         self.is_listening = False
         self._greeted = False
@@ -91,7 +93,7 @@ class JarvisOverlay:
 
         self.status_label = ctk.CTkLabel(
             title_box,
-            text="● Hazır (Arka plan dinleme aktif)",
+            text=i18n.t("jarvis_ready_background"),
             font=theme.body(10),
             text_color=theme.GOLD,
         )
@@ -139,14 +141,32 @@ class JarvisOverlay:
 
         for row_items in (
             (
-                ("İstanbul Şubesi", "İstanbul'a geç"),
-                ("Oda Öner", "Ailemle geliyorum oda öner"),
-                ("Boş Odalar", "Yarın boş oda var mı?"),
+                (
+                    i18n.t("jarvis_prompt_branch_label"),
+                    i18n.t("jarvis_prompt_branch"),
+                ),
+                (
+                    i18n.t("jarvis_prompt_suggest_label"),
+                    i18n.t("jarvis_prompt_suggest"),
+                ),
+                (
+                    i18n.t("jarvis_prompt_available_label"),
+                    i18n.t("jarvis_prompt_available"),
+                ),
             ),
             (
-                ("Oda 202 Ayırt", "Oda 202 kirala"),
-                ("Şubelerimiz", "Şubeler neler?"),
-                ("Doluluk", "Doluluk oranı kaç?"),
+                (
+                    i18n.t("jarvis_prompt_book_label"),
+                    i18n.t("jarvis_prompt_book"),
+                ),
+                (
+                    i18n.t("jarvis_prompt_branches_label"),
+                    i18n.t("jarvis_prompt_branches"),
+                ),
+                (
+                    i18n.t("jarvis_prompt_occupancy_label"),
+                    i18n.t("jarvis_prompt_occupancy"),
+                ),
             ),
         ):
             qrow = ctk.CTkFrame(self.panel, fg_color="transparent")
@@ -179,7 +199,7 @@ class JarvisOverlay:
 
         self.entry = ctk.CTkEntry(
             input_bar,
-            placeholder_text="Jarvis'e yaz veya 🎤 basılı tut...",
+            placeholder_text=i18n.t("jarvis_entry_hint"),
             height=40,
             corner_radius=12,
             fg_color=theme.FIELD,
@@ -212,7 +232,7 @@ class JarvisOverlay:
 
         ctk.CTkButton(
             input_bar,
-            text="Gönder",
+            text=i18n.t("jarvis_send"),
             width=72,
             height=40,
             corner_radius=12,
@@ -232,13 +252,14 @@ class JarvisOverlay:
             on_ready=lambda: self.root.after(0, self._on_bg_ready),
             on_hearing=lambda text: self.root.after(0, lambda t=text: self._on_bg_hearing(t)),
             on_status=lambda msg: self.root.after(0, lambda m=msg: self._on_bg_error(m)),
+            locale=i18n.speech_locale(),
         )
 
     def _on_bg_ready(self):
         if not self.assistant.bg_listen_enabled:
             return
         self.bg_mic_fab.configure(text="🎙", fg_color=theme.PANEL, border_color=theme.GOLD, text_color=theme.GOLD)
-        self._set_status("● Hazır (Arka plan dinleme aktif)", theme.GOLD)
+        self._set_status(i18n.t("jarvis_ready_background"), theme.GOLD)
 
     def _on_bg_hearing(self, _text: str):
         if not self.assistant.bg_listen_enabled or self.is_listening:
@@ -254,20 +275,20 @@ class JarvisOverlay:
     def _on_bg_error(self, msg: str):
         self.bg_mic_fab.configure(text="🎙!", fg_color=theme.BG, border_color=theme.RED, text_color=theme.RED)
         self._set_status(f"● {msg}", theme.RED)
-        self._flash_fab("🎙 İzin Gerekli", 4000)
+        self._flash_fab(i18n.t("jarvis_mic_permission"), 4000)
 
     def _toggle_bg_listen(self):
         self.assistant.bg_listen_enabled = not self.assistant.bg_listen_enabled
         if self.assistant.bg_listen_enabled:
             self.bg_mic_fab.configure(text="🎙", fg_color=theme.PANEL, border_color=theme.GOLD, text_color=theme.GOLD)
             self._start_bg_voice()
-            self._set_status("● Başlatılıyor...", theme.GOLD)
-            self._flash_fab("🎙 Dinliyor")
+            self._set_status(i18n.t("jarvis_starting"), theme.GOLD)
+            self._flash_fab(i18n.t("jarvis_listening_fab"))
         else:
             self.assistant.stop_bg_listener()
             self.bg_mic_fab.configure(text="🎙", fg_color=theme.BG, border_color=theme.FIELD, text_color=theme.MUTED)
-            self._set_status("● Hazır (Arka plan kapalı)", theme.MUTED)
-            self._flash_fab("🎙 Kapalı")
+            self._set_status(i18n.t("jarvis_background_off"), theme.MUTED)
+            self._flash_fab(i18n.t("jarvis_off_fab"))
 
     def _flash_fab(self, label_text: str, duration_ms: int = 2400):
         if self._fab_reset_job is not None:
@@ -292,13 +313,13 @@ class JarvisOverlay:
         if booking:
             self._flash_fab(f"✓ Oda #{booking['room_id']}")
         elif action.get("set_branch"):
-            self._flash_fab("✓ Şube Değişti")
+            self._flash_fab(i18n.t("jarvis_branch_changed"))
         elif action.get("navigate"):
-            self._flash_fab("✓ Açılıyor")
+            self._flash_fab(i18n.t("jarvis_opening"))
         elif action.get("show_receipt"):
             self._flash_fab("✓ PDF / QR")
         elif action.get("refresh"):
-            self._flash_fab("✓ Güncellendi")
+            self._flash_fab(i18n.t("jarvis_updated"))
 
         self.root.after(80, lambda a=action: self._execute_action(a))
 
@@ -331,12 +352,7 @@ class JarvisOverlay:
         self.fab.lift()
         if not self._greeted:
             self._greeted = True
-            welcome = (
-                "Merhaba, ben LoftHouse Jarvis. Oda fiyatları, dinamik tarifeler, PDF/QR fiş, "
-                "şube değiştirme veya rezervasyon için yazabilirsiniz. "
-                "Ayrıca sohbet kapalıyken bile 'Oda 201'i rezerve et' gibi sesli komutları doğrudan çalıştırırım."
-            )
-            self._add_bubble(welcome, sender="jarvis")
+            self._add_bubble(i18n.t("jarvis_welcome"), sender="jarvis")
         self.entry.focus_set()
 
     def close(self):
@@ -355,11 +371,38 @@ class JarvisOverlay:
         self.assistant.voice_enabled = not self.assistant.voice_enabled
         if self.assistant.voice_enabled:
             self.voice_btn.configure(text="🔊", fg_color=theme.FIELD)
-            self._set_status("● Sesli yanıt açık", theme.GOLD)
+            self._set_status(i18n.t("jarvis_voice_on"), theme.GOLD)
         else:
             self.assistant.stop_speaking()
             self.voice_btn.configure(text="🔇", fg_color=theme.PANEL)
-            self._set_status("● Sesli yanıt kapalı", theme.MUTED)
+            self._set_status(i18n.t("jarvis_voice_off"), theme.MUTED)
+
+    def refresh_language(self):
+        language = i18n.get_lang()
+        if language == self._language:
+            return
+        self._language = language
+        was_open = self.is_open
+        self.assistant.stop_speaking()
+        self.assistant.stop_listening()
+        self.assistant.stop_bg_listener()
+        self.is_listening = False
+        self._greeted = False
+
+        for child in self.panel.winfo_children():
+            child.destroy()
+        self._build_panel()
+
+        if self.assistant.bg_listen_enabled:
+            self._start_bg_voice()
+        else:
+            self._set_status(i18n.t("jarvis_background_off"), theme.MUTED)
+
+        if was_open:
+            self.panel.place(relx=1.0, rely=1.0, x=-24, y=-80, anchor="se")
+            self.panel.lift()
+            self._add_bubble(i18n.t("jarvis_welcome"), sender="jarvis")
+            self._greeted = True
 
     def _set_status(self, text: str, color: str = theme.MUTED):
         self.status_label.configure(text=text, text_color=color)
@@ -416,11 +459,11 @@ class JarvisOverlay:
             self.root.after(40, lambda a=action: self._execute_action(a))
 
         if self.assistant.voice_enabled:
-            self._set_status("● Konuşuyor...", theme.GOLD)
+            self._set_status(i18n.t("jarvis_speaking"), theme.GOLD)
             spoken_summary = self.assistant.last_speech or reply
             threading.Thread(
                 target=self.assistant.speak,
-                args=(spoken_summary, lambda: self.root.after(0, lambda: self._set_status("● Hazır", theme.MUTED))),
+                args=(spoken_summary, lambda: self.root.after(0, lambda: self._set_status(i18n.t("jarvis_ready"), theme.MUTED))),
                 daemon=True,
             ).start()
 
@@ -428,21 +471,21 @@ class JarvisOverlay:
         if self.is_listening:
             return
         self.assistant.stop_bg_listener()
-        ok, err = self.assistant.start_push_to_talk()
+        ok, err = self.assistant.start_push_to_talk(locale=i18n.speech_locale())
         if not ok:
             self._start_bg_voice()
             self._add_bubble(err, sender="jarvis")
             return
         self.is_listening = True
         self.mic_btn.configure(fg_color=theme.RED, text_color=theme.WHITE)
-        self._set_status("● Dinliyor... (bırakınca gönderir)", theme.GOLD)
+        self._set_status(i18n.t("jarvis_listening_release"), theme.GOLD)
 
     def _on_mic_release(self, _event=None):
         if not self.is_listening:
             return
         self.is_listening = False
         self.mic_btn.configure(fg_color=theme.FIELD, text_color=theme.GOLD)
-        self._set_status("● İşleniyor...", theme.GOLD)
+        self._set_status(i18n.t("jarvis_processing"), theme.GOLD)
 
         def worker():
             ok, result = self.assistant.finish_push_to_talk()
@@ -453,7 +496,7 @@ class JarvisOverlay:
     def _on_listen_done(self, ok: bool, result: str):
         self.mic_btn.configure(fg_color=theme.PANEL, text_color=theme.GOLD)
         self._start_bg_voice()
-        self._set_status("● Hazır", theme.MUTED)
+        self._set_status(i18n.t("jarvis_ready"), theme.MUTED)
         if ok and result:
             self._submit_text(result)
         elif result:

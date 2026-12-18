@@ -47,7 +47,7 @@ class MyAdminPage(ctk.CTkFrame):
 
         brand_name.pack(pady=(24, 4))
         admin_sidebar_label.pack(pady=(0, 14))
-        create_lang_currency_bar(menu, on_change=lambda: self.open(self.current_section)).pack(pady=(0, 20))
+        create_lang_currency_bar(menu, on_change=self.hotel.refresh_current_page).pack(pady=(0, 20))
         button_frame.pack(fill="x", padx=20)
         button_frame.pack_propagate(False)
         log_out_btn = button(menu, text="Log out", command=self.logout, width=190, height=44)

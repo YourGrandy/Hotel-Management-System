@@ -6,6 +6,7 @@ import uuid
 from models.entities import Room, Guest, Reservation, Branch, DEFAULT_BRANCH_ID
 from services.storage import Storage
 from services import pricing as pricing_svc
+from services import i18n
 from gui.admin import MyAdminPage
 from gui.admin_login import AdminLogin
 from gui.customer import CustomerPanel
@@ -498,11 +499,17 @@ class HotelSystem:
             self.root.after(60, self.jarvis.raise_overlay)
 
     def refresh_current_page(self):
+        self.root.title(i18n.t("app_title", "LoftHouse — Hotel Reservation System"))
         if self.current_page_name:
             branch_id = getattr(getattr(self.page, "branch", None), "id", None)
+            admin_section = getattr(self.page, "current_section", None)
             self.show(self.current_page_name)
             if branch_id and hasattr(self.page, "set_branch"):
                 self.page.set_branch(branch_id)
+            if admin_section and hasattr(self.page, "open"):
+                self.page.open(admin_section)
+            if self.jarvis is not None:
+                self.jarvis.refresh_language()
 
     def daily_status(self, day):
         day = parse_date(day)

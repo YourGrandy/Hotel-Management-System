@@ -12,7 +12,12 @@ from services.receipt import generate_receipt_pdf, make_qr_image, qr_payload_for
 def show_receipt_dialog(parent, reservation, branch=None):
     """Rezervasyon onayı sonrası PDF fiş ve resepsiyon QR kod penceresini açar."""
     dialog = ctk.CTkToplevel(parent)
-    dialog.title(f"LoftHouse — {reservation.reservation_id} PDF / QR")
+    dialog.title(
+        i18n.tf(
+            "receipt_dialog_title",
+            reservation_id=reservation.reservation_id,
+        )
+    )
     dialog.configure(fg_color=theme.BG)
     dialog.resizable(False, False)
 
@@ -28,7 +33,7 @@ def show_receipt_dialog(parent, reservation, branch=None):
     header = ctk.CTkFrame(dialog, fg_color=theme.PANEL, corner_radius=14, border_width=1, border_color=theme.GOLD)
     header.pack(fill="x", padx=22, pady=(18, 12))
 
-    city_txt = f"LoftHouse {branch.city}" if branch else "LoftHouse Boutique Hotel"
+    city_txt = f"LoftHouse {branch.city}" if branch else i18n.t("boutique_hotel", "LoftHouse Boutique Hotel")
     ctk.CTkLabel(
         header,
         text=f"✦  {city_txt}",
@@ -55,9 +60,7 @@ def show_receipt_dialog(parent, reservation, branch=None):
 
     ctk.CTkLabel(
         dialog,
-        text="Resepsiyonda hızlı giriş için bu QR kodu gösterin"
-        if i18n.get_lang() == "tr"
-        else "Present this QR code at reception for express check-in",
+        text=i18n.t("reception_qr"),
         font=theme.body(11),
         text_color=theme.MUTED,
     ).pack(pady=(0, 10))
@@ -66,10 +69,14 @@ def show_receipt_dialog(parent, reservation, branch=None):
     details.pack(fill="x", padx=22, pady=(0, 14))
 
     rows = [
-        ("Misafir / Guest", reservation.guest.full_name),
-        ("Oda / Room", f"#{reservation.room_id} ({reservation.room_name})"),
-        ("Tarih / Dates", f"{reservation.check_in}  →  {reservation.check_out} ({reservation.nights} gece)"),
-        ("Toplam / Total", i18n.format_price(reservation.total_price, branch)),
+        (i18n.t("guest_label"), reservation.guest.full_name),
+        (i18n.t("room_label"), f"#{reservation.room_id} ({i18n.translate(reservation.room_name)})"),
+        (
+            i18n.t("dates_label", "Dates"),
+            f"{reservation.check_in}  →  {reservation.check_out} "
+            f"({i18n.tf('nights_count', count=reservation.nights)})",
+        ),
+        (i18n.t("total_label"), i18n.format_price(reservation.total_price, branch)),
     ]
     for k, v in rows:
         r = ctk.CTkFrame(details, fg_color="transparent")
@@ -81,7 +88,7 @@ def show_receipt_dialog(parent, reservation, branch=None):
         default_name = f"LoftHouse_{reservation.reservation_id}.pdf"
         path = filedialog.asksaveasfilename(
             parent=dialog,
-            title="PDF Rezervasyon Fişini Kaydet",
+            title=i18n.t("save_receipt_title"),
             defaultextension=".pdf",
             initialfile=default_name,
             filetypes=[("PDF files", "*.pdf")],
@@ -91,19 +98,19 @@ def show_receipt_dialog(parent, reservation, branch=None):
         try:
             saved = generate_receipt_pdf(reservation, Path(path), branch=branch)
             messagebox.showinfo(
-                "PDF Kaydedildi",
-                f"Rezervasyon fişiniz kaydedildi:\n{saved}",
+                i18n.t("receipt_saved"),
+                i18n.tf("receipt_saved_message", path=saved),
                 parent=dialog,
             )
         except Exception as exc:
-            messagebox.showerror("PDF Hatası", str(exc), parent=dialog)
+            messagebox.showerror(i18n.t("receipt_error"), i18n.translate(str(exc)), parent=dialog)
 
     btn_row = ctk.CTkFrame(dialog, fg_color="transparent")
     btn_row.pack(fill="x", padx=22, pady=(4, 18))
 
     ctk.CTkButton(
         btn_row,
-        text="Kapat" if i18n.get_lang() == "tr" else "Close",
+        text=i18n.t("close"),
         width=110,
         height=40,
         corner_radius=20,
@@ -118,7 +125,7 @@ def show_receipt_dialog(parent, reservation, branch=None):
 
     ctk.CTkButton(
         btn_row,
-        text="📄 PDF Fiş İndir" if i18n.get_lang() == "tr" else "📄 Save PDF Receipt",
+        text=i18n.t("save_pdf_receipt"),
         width=220,
         height=40,
         corner_radius=20,

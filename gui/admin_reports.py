@@ -16,7 +16,7 @@ ROOM_COLUMNS = [("Room", 90), ("Type", 120), ("Capacity", 100), ("Price / night"
 
 
 def room_row(room):
-    return room.id, [room.id, room.name, room.capacity, i18n.format_price(room.price)]
+    return room.id, [room.id, i18n.translate(room.name), room.capacity, i18n.format_price(room.price)]
 
 
 def button_row(parent, items):
@@ -73,10 +73,24 @@ class Dashboard(ctk.CTkFrame):
                 ("Occupied", info["occupied"]),
                 ("Free Rooms", info["free"]),
                 ("Occupancy Rate", f"{info['rate']:g}%"),
-                ("Active / Checked-In", f"{stats['active']} ({stats['checked_in']} in)"),
+                (
+                    "Active / Checked-In",
+                    i18n.tf(
+                        "active_checked_in_value",
+                        active=stats["active"],
+                        checked_in=stats["checked_in"],
+                    ),
+                ),
                 ("Checked-Out", stats["checked_out"]),
                 ("Total Revenue", i18n.format_price(stats["revenue"])),
-                ("Rating / Tickets", f"{stats['avg_rating']:.1f} ★  ·  {stats['open_tickets']} open"),
+                (
+                    "Rating / Tickets",
+                    i18n.tf(
+                        "rating_tickets_value",
+                        rating=stats["avg_rating"],
+                        tickets=stats["open_tickets"],
+                    ),
+                ),
             ],
             columns=4,
         )
@@ -137,7 +151,10 @@ class Rooms(ctk.CTkFrame):
 
     def delete(self):
         number = self.table.selected()
-        if number and messagebox.askyesno("Delete room", f"Delete room {number}?"):
+        if number and messagebox.askyesno(
+            i18n.t("delete_room"),
+            i18n.tf("delete_room_confirmation", room_id=number),
+        ):
             self.hotel.delete_room(number)
             self.refresh()
 
@@ -227,7 +244,7 @@ class Reservations(ctk.CTkFrame):
             )
             self.refresh()
         except ValueError as err:
-            messagebox.showwarning("Cannot Update", str(err))
+            messagebox.showwarning(i18n.t("cannot_update"), i18n.translate(str(err)))
 
     def check_in(self):
         number = self.table.selected()
@@ -237,7 +254,7 @@ class Reservations(ctk.CTkFrame):
             self.hotel.check_in_reservation(number)
             self.refresh()
         except ValueError as err:
-            messagebox.showwarning("Check-In", str(err))
+            messagebox.showwarning(i18n.t("check_in_action"), i18n.translate(str(err)))
 
     def check_out(self):
         number = self.table.selected()
@@ -247,7 +264,7 @@ class Reservations(ctk.CTkFrame):
             self.hotel.check_out_reservation(number)
             self.refresh()
         except ValueError as err:
-            messagebox.showwarning("Check-Out", str(err))
+            messagebox.showwarning(i18n.t("check_out_action"), i18n.translate(str(err)))
 
     def open_receipt(self):
         number = self.table.selected()
@@ -259,7 +276,10 @@ class Reservations(ctk.CTkFrame):
 
     def cancel(self):
         number = self.table.selected()
-        if number and messagebox.askyesno("Cancel reservation", f"Cancel reservation {number}?"):
+        if number and messagebox.askyesno(
+            i18n.t("cancel_reservation"),
+            i18n.tf("cancel_admin_confirmation", reservation_id=number),
+        ):
             self.hotel.cancel_reservation(number)
             self.refresh()
 
@@ -281,6 +301,7 @@ class CalendarView(ctk.CTkFrame):
         button(controls, "+7 Days ▶", lambda: self._shift(7), kind="ghost", width=110).pack(side="left", padx=(0, 14))
 
         branch_names = ["All Branches"] + [b.city for b in self.branches]
+        branch_names[0] = i18n.translate(branch_names[0])
         self.branch_menu = ctk.CTkOptionMenu(
             controls,
             values=branch_names,
@@ -294,14 +315,16 @@ class CalendarView(ctk.CTkFrame):
         legend = ctk.CTkFrame(controls, fg_color="transparent")
         legend.pack(side="right")
         for col, txt in (("#2E6F40", "Free"), (theme.GOLD, "Active"), ("#3B82F6", "Checked-In")):
-            ctk.CTkLabel(legend, text=f"■ {txt}", text_color=col, font=theme.body(11, "bold")).pack(side="left", padx=6)
+            ctk.CTkLabel(
+                legend, text=f"■ {i18n.translate(txt)}", text_color=col, font=theme.body(11, "bold")
+            ).pack(side="left", padx=6)
 
         self.grid_holder = ctk.CTkFrame(self, fg_color=theme.PANEL, corner_radius=12)
         self.grid_holder.pack(fill="both", expand=True)
         self.render()
 
     def _on_branch(self, city: str):
-        if city == "All Branches":
+        if i18n.source_text(city) == "All Branches":
             self.selected_branch = "ALL"
         else:
             match = next((b.id for b in self.branches if b.city == city), "ALL")
@@ -323,13 +346,13 @@ class CalendarView(ctk.CTkFrame):
         bid = None if self.selected_branch == "ALL" else self.selected_branch
         dates, rows = self.hotel.occupancy_grid(self.start_day, days=14, branch_id=bid)
 
-        ctk.CTkLabel(self.grid_holder, text="Room", font=theme.body(11, "bold"), text_color=theme.GOLD, width=78).grid(
+        ctk.CTkLabel(self.grid_holder, text=i18n.translate("Room"), font=theme.body(11, "bold"), text_color=theme.GOLD, width=78).grid(
             row=0, column=0, padx=4, pady=6
         )
         for ci, d in enumerate(dates, start=1):
             ctk.CTkLabel(
                 self.grid_holder,
-                text=d.strftime("%d\n%b"),
+                text=f"{d.day:02d}\n{i18n.month_name(d.month, short=True)}",
                 font=theme.body(10, "bold"),
                 text_color=theme.GOLD if d.weekday() in (4, 5) else theme.MUTED,
                 width=50,
@@ -338,7 +361,7 @@ class CalendarView(ctk.CTkFrame):
         for ri, (room, cells) in enumerate(rows, start=1):
             ctk.CTkLabel(
                 self.grid_holder,
-                text=f"#{room.id} {room.name[:3]}",
+                text=f"#{room.id} {i18n.translate(room.name)[:3]}",
                 font=theme.body(11, "bold"),
                 text_color=theme.WHITE,
                 anchor="w",
@@ -447,10 +470,12 @@ class FeedbackView(ctk.CTkFrame):
             box.pack(fill="x", pady=4)
             left = ctk.CTkFrame(box, fg_color="transparent")
             left.pack(side="left", fill="x", expand=True, padx=14, pady=10)
-            status = tk.get("status", "open").upper()
+            status_value = tk.get("status", "open")
+            status = status_value.upper()
+            status_label = i18n.status_label(status_value)
             label(
                 left,
-                f"{tk.get('id')} · {tk.get('subject')} ({status})",
+                f"{tk.get('id')} · {tk.get('subject')} ({status_label})",
                 13,
                 theme.GOLD if status == "OPEN" else "#86EFAC",
                 weight="bold",

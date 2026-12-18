@@ -1,0 +1,82 @@
+import datetime
+import unittest
+from types import SimpleNamespace
+
+from services import i18n
+from services.jarvis import JarvisAssistant
+
+
+class FakeHotel:
+    def __init__(self):
+        self.branch = FakeBranch()
+        self.page = None
+        self.isAdmin = False
+        self.room = SimpleNamespace(id=202, name="Double", price=100, capacity=2)
+
+    def get_branch(self, _branch_id):
+        return self.branch
+
+    def get_rooms_with_availability(self, *_args):
+        return [(self.room, True)]
+
+    def get_available_rooms(self, *_args):
+        return [self.room]
+
+    def calculate_stay_price(self, _price, checkin, checkout):
+        nights = (checkout - checkin).days
+        return {"nights": nights, "total": nights * 100}
+
+
+class FakeBranch:
+    id = "turkey"
+    city = "Istanbul"
+    country = "Turkey"
+    address = "Example Street"
+    phone = "+90 555 000 0000"
+
+    @staticmethod
+    def format_price(amount):
+        return f"${amount:.2f}"
+
+
+class JarvisLanguageTests(unittest.TestCase):
+    def setUp(self):
+        self.original_language = i18n.get_lang()
+        i18n.set_lang("en")
+        self.assistant = object.__new__(JarvisAssistant)
+        self.assistant.hotel = FakeHotel()
+        self.assistant.voice_enabled = True
+        self.assistant.context = {
+            "last_room_type": None,
+            "last_guests": None,
+            "last_checkin": None,
+            "last_checkout": None,
+            "last_room_id": None,
+            "last_res_id": None,
+        }
+        self.assistant.last_speech = ""
+
+    def tearDown(self):
+        i18n.set_lang(self.original_language)
+
+    def test_english_booking_command_returns_booking_action_and_english_reply(self):
+        reply, action = self.assistant.respond("Book room 202 for 2 guests tomorrow")
+
+        self.assertIn("Opening the booking form", reply)
+        self.assertEqual(action["start_booking"]["room_id"], 202)
+        self.assertEqual(action["start_booking"]["guests"], 2)
+        self.assertEqual(
+            action["start_booking"]["checkin"],
+            (datetime.date.today() + datetime.timedelta(days=1)).isoformat(),
+        )
+
+    def test_language_switch_to_turkish_updates_language_and_requests_refresh(self):
+        reply, action = self.assistant.respond("Switch to Turkish")
+
+        self.assertEqual(i18n.get_lang(), "tr")
+        self.assertIn("Türkçe", reply)
+        self.assertEqual(action, {"refresh": True})
+
+
+if __name__ == "__main__":
+    unittest.main()
