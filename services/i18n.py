@@ -3,12 +3,13 @@ from __future__ import annotations
 import re
 
 _LANG = "tr"          # "tr" or "en"
-_CURRENCY = "BRANCH"  # "BRANCH" (selected hotel currency), "USD", "TRY", "EUR"
+_CURRENCY = "TRY"
 
 CURRENCY_META = {
-    "USD": ("$", 1.0, 2),
     "TRY": ("₺", 35.5, 0),
     "EUR": ("€", 0.92, 2),
+    "RUB": ("₽", 80.0, 0),
+    "BAM": ("KM", 1.68, 2),
 }
 
 TRANSLATIONS = {
@@ -142,6 +143,9 @@ TRANSLATIONS = {
         "invalid_name": "Lütfen geçerli bir ad soyad girin (en az 2 harf).",
         "invalid_email": "Lütfen geçerli bir e-posta adresi girin (ör. name@example.com).",
         "invalid_phone": "Lütfen geçerli bir telefon numarası girin (en az 6 rakam).",
+        "phone_digits_invalid": "Yerel telefon numarası yalnızca rakamlardan oluşmalı; boşluk ve tire kullanılabilir.",
+        "phone_length_exact": "Bu ülke için yerel telefon numarası tam {length} rakam olmalıdır.",
+        "phone_length_range": "Bu ülke için yerel telefon numarası {minimum}-{maximum} rakam olmalıdır.",
         "invalid_reservation": "Geçersiz Rezervasyon",
         "missing_details": "Eksik Bilgiler",
         "fill_contact_details": "Lütfen adınızı, e-postanızı ve telefon numaranızı girin.",
@@ -402,6 +406,9 @@ TRANSLATIONS = {
         "invalid_name": "Please enter a valid full name (at least 2 letters).",
         "invalid_email": "Please enter a valid email address (e.g. name@example.com).",
         "invalid_phone": "Please enter a valid phone number (at least 6 digits).",
+        "phone_digits_invalid": "Local phone number must contain digits only; spaces and hyphens are allowed.",
+        "phone_length_exact": "Local phone number for this country must be exactly {length} digits.",
+        "phone_length_range": "Local phone number for this country must be {minimum}-{maximum} digits.",
         "invalid_reservation": "Invalid Reservation",
         "missing_details": "Missing Details",
         "fill_contact_details": "Please enter your name, email, and phone number.",
@@ -664,6 +671,7 @@ TEXT_TRANSLATIONS = {
         "Tier": "Seviye",
         "Checked-In": "Giriş Yaptı",
         "Please enter a valid full name (at least 2 letters).": "Lütfen geçerli bir ad soyad girin (en az 2 harf).",
+        "Please enter both first and last name.": "Lütfen adınızı ve soyadınızı girin.",
         "Please enter a valid email address (e.g. name@example.com).": "Lütfen geçerli bir e-posta adresi girin (ör. name@example.com).",
         "Please enter a valid phone number (at least 6 digits).": "Lütfen geçerli bir telefon numarası girin (en az 6 rakam).",
         "Invalid Reservation": "Geçersiz Rezervasyon",
@@ -960,7 +968,7 @@ def get_currency() -> str:
 def set_currency(code: str):
     global _CURRENCY
     up = code.upper()
-    if up in ("BRANCH", "USD", "TRY", "EUR"):
+    if up == "BRANCH" or up in CURRENCY_META:
         _CURRENCY = up
 
 
@@ -976,9 +984,11 @@ def format_price(usd_amount: float, branch=None) -> str:
     val = float(usd_amount)
     if _CURRENCY == "BRANCH" and branch is not None:
         return branch.format_price(val)
-    code = _CURRENCY if _CURRENCY in CURRENCY_META else "USD"
+    code = _CURRENCY if _CURRENCY in CURRENCY_META else "TRY"
     sym, rate, dec = CURRENCY_META[code]
     converted = val * rate
     if code == "TRY":
         return f"{converted:,.{dec}f} {sym}"
+    if code == "BAM":
+        return f"{sym} {converted:,.{dec}f}"
     return f"{sym}{converted:,.{dec}f}"

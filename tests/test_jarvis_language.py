@@ -44,6 +44,7 @@ class FakeBranch:
 class JarvisLanguageTests(unittest.TestCase):
     def setUp(self):
         self.original_language = i18n.get_lang()
+        self.original_currency = i18n.get_currency()
         i18n.set_lang("en")
         self.assistant = object.__new__(JarvisAssistant)
         self.assistant.hotel = FakeHotel()
@@ -60,6 +61,7 @@ class JarvisLanguageTests(unittest.TestCase):
 
     def tearDown(self):
         i18n.set_lang(self.original_language)
+        i18n.set_currency(self.original_currency)
 
     def test_english_booking_command_returns_booking_action_and_english_reply(self):
         with patch.object(self.assistant, "_gemini_response") as gemini:
@@ -80,6 +82,26 @@ class JarvisLanguageTests(unittest.TestCase):
         self.assertEqual(i18n.get_lang(), "tr")
         self.assertIn("Türkçe", reply)
         self.assertEqual(action, {"refresh": True})
+
+    def test_currency_commands_only_offer_the_supported_currencies(self):
+        for language, command, currency in (
+            ("en", "show prices in rubles", "RUB"),
+            ("en", "show prices in BAM", "BAM"),
+            ("tr", "ruble yap", "RUB"),
+            ("tr", "bam yap", "BAM"),
+        ):
+            with self.subTest(language=language, currency=currency):
+                i18n.set_lang(language)
+                reply, action = self.assistant.respond(command)
+                self.assertEqual(i18n.get_currency(), currency)
+                self.assertEqual(action, {"refresh": True})
+                self.assertIn(currency, reply)
+
+        i18n.set_lang("en")
+        i18n.set_currency("TRY")
+        reply, _action = self.assistant.respond("show prices in USD")
+        self.assertEqual(i18n.get_currency(), "TRY")
+        self.assertIn("unavailable", reply)
 
     def test_home_commands_return_to_customer_panel(self):
         for language, command in (("en", "go home"), ("tr", "ana ekran")):

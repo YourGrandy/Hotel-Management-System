@@ -6,9 +6,11 @@ from services import i18n
 class TranslationTests(unittest.TestCase):
     def setUp(self):
         self.original_language = i18n.get_lang()
+        self.original_currency = i18n.get_currency()
 
     def tearDown(self):
         i18n.set_lang(self.original_language)
+        i18n.set_currency(self.original_currency)
 
     def test_ui_text_uses_selected_language(self):
         i18n.set_lang("tr")
@@ -53,17 +55,43 @@ class TranslationTests(unittest.TestCase):
         i18n.set_lang("en")
         self.assertEqual(i18n.tf("view_rooms_branch", city="Berlin"), "View Rooms in Berlin")
 
+    def test_supported_currency_rates_and_symbols(self):
+        self.assertEqual(set(i18n.CURRENCY_META), {"TRY", "EUR", "RUB", "BAM"})
+        expected_prices = {
+            "TRY": "3,550 ₺",
+            "EUR": "€92.00",
+            "RUB": "₽8,000",
+            "BAM": "KM 168.00",
+        }
+        for currency, expected in expected_prices.items():
+            with self.subTest(currency=currency):
+                i18n.set_currency(currency)
+                self.assertEqual(i18n.format_price(100), expected)
+
+    def test_usd_is_not_a_supported_display_currency(self):
+        i18n.set_currency("TRY")
+        i18n.set_currency("USD")
+        self.assertEqual(i18n.get_currency(), "TRY")
+
     def test_payment_checkout_labels_follow_selected_language(self):
         i18n.set_lang("tr")
         self.assertEqual(i18n.t("payment_title"), "Ödeme")
         self.assertEqual(i18n.t("proceed_to_payment"), "Ödemeye Geç")
         self.assertEqual(i18n.t("completed"), "Tamamlandı")
         self.assertEqual(i18n.status_label("completed"), "TAMAMLANDI")
+        self.assertEqual(
+            i18n.tf("phone_length_exact", length=10),
+            "Bu ülke için yerel telefon numarası tam 10 rakam olmalıdır.",
+        )
 
         i18n.set_lang("en")
         self.assertEqual(i18n.t("payment_title"), "Payment")
         self.assertEqual(i18n.t("proceed_to_payment"), "Proceed to Payment")
         self.assertEqual(i18n.t("completed"), "Completed")
+        self.assertEqual(
+            i18n.tf("phone_length_exact", length=10),
+            "Local phone number for this country must be exactly 10 digits.",
+        )
         self.assertEqual(i18n.status_label("completed"), "COMPLETED")
 
 

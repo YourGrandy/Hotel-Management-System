@@ -1331,9 +1331,41 @@ class JarvisAssistant:
         if any(k in q for k in ("set currency to eur", "show prices in eur", "show euros")):
             i18n.set_currency("EUR")
             return self._reply("Prices are now shown in EUR (€).", "I changed the currency to euros.", {"refresh": True})
+        if any(
+            k in q
+            for k in (
+                "set currency to rub",
+                "show prices in rub",
+                "russian ruble",
+                "russian rubles",
+            )
+        ):
+            i18n.set_currency("RUB")
+            return self._reply(
+                "Prices are now shown in RUB (₽).",
+                "I changed the currency to Russian rubles.",
+                {"refresh": True},
+            )
+        if any(
+            k in q
+            for k in (
+                "set currency to bam",
+                "show prices in bam",
+                "show prices in km",
+                "bosnian mark",
+                "convertible mark",
+            )
+        ):
+            i18n.set_currency("BAM")
+            return self._reply(
+                "Prices are now shown in BAM (KM).",
+                "I changed the currency to convertible marks.",
+                {"refresh": True},
+            )
         if any(k in q for k in ("set currency to usd", "show prices in usd", "show dollars")):
-            i18n.set_currency("USD")
-            return self._reply("Prices are now shown in USD ($).", "I changed the currency to dollars.", {"refresh": True})
+            return self._reply(
+                "USD is unavailable. Choose TRY (₺), EUR (€), RUB (₽), or BAM (KM)."
+            )
 
         if any(k in q for k in ("directions", "how do i get there", "route to")):
             target = self.hotel.get_branch(mentioned_branch_id) if mentioned_branch_id else branch
@@ -1742,9 +1774,35 @@ class JarvisAssistant:
         if any(k in q for k in ("euro yap", "eur yap", "euro göster", "euro goster")):
             i18n.set_currency("EUR")
             return self._reply("Para birimi EUR (€) olarak ayarlandı.", "Para birimini Euro olarak güncelledim.", {"refresh": True})
+        if any(
+            k in q for k in ("ruble yap", "rub yap", "ruble göster", "ruble goster")
+        ):
+            i18n.set_currency("RUB")
+            return self._reply(
+                "Para birimi RUB (₽) olarak ayarlandı.",
+                "Para birimini Rus rublesi olarak güncelledim.",
+                {"refresh": True},
+            )
+        if any(
+            k in q
+            for k in (
+                "bam yap",
+                "km yap",
+                "bam göster",
+                "bam goster",
+                "konvertibilna marka",
+            )
+        ):
+            i18n.set_currency("BAM")
+            return self._reply(
+                "Para birimi BAM (KM) olarak ayarlandı.",
+                "Para birimini konvertibilna marka olarak güncelledim.",
+                {"refresh": True},
+            )
         if any(k in q for k in ("dolar yap", "usd yap", "dolar göster", "dolar goster")):
-            i18n.set_currency("USD")
-            return self._reply("Para birimi USD ($) olarak ayarlandı.", "Para birimini Dolar olarak güncelledim.", {"refresh": True})
+            return self._reply(
+                "USD kullanılamıyor. TRY (₺), EUR (€), RUB (₽) veya BAM (KM) seçebilirsiniz."
+            )
         if any(k in q for k in ("ingilizce yap", "english mode", "switch to english")):
             i18n.set_lang("en")
             return self._reply("Language switched to English.", "Switched interface language to English.", {"refresh": True})
@@ -2052,13 +2110,29 @@ class JarvisAssistant:
             )
 
         # 9. Dinamik Fiyatlandırma & Çoklu Para Birimi
-        if any(k in q for k in ("dinamik", "sezon", "indirim", "zam", "ödeme", "odeme", "para birimi", "dolar", "tl", "euro")):
+        if any(
+            k in q
+            for k in (
+                "dinamik",
+                "sezon",
+                "indirim",
+                "zam",
+                "ödeme",
+                "odeme",
+                "para birimi",
+                "ruble",
+                "bam",
+                "marka",
+                "tl",
+                "euro",
+            )
+        ):
             return self._reply(
                 "Dinamik & Sezonluk Fiyatlandırma ve Para Birimleri:\n"
                 "• Hafta sonu (Cuma & Cumartesi): +%15\n"
                 "• Yüksek sezon (Haziran–Ağustos & 20 Aralık–5 Ocak): +%20\n"
                 "• Düşük sezon (Kasım & Şubat): -%10\n"
-                "• Üst çubuktan şube para birimine ek olarak USD ($), TRY (₺) veya EUR (€) seçebilirsiniz.",
+                "• Üst çubuktan TRY (₺), EUR (€), RUB (₽) veya BAM (KM) seçebilirsiniz.",
                 "Dinamik fiyatlandırma ve para birimi kurallarımızı ekrana getirdim.",
             )
 
@@ -2072,7 +2146,7 @@ class JarvisAssistant:
                 f"• Şubelerimiz ({len(branches)}): {cities}\n"
                 "• İstanbul şubemiz Marmara Üniversitesi Recep Tayyip Erdoğan Külliyesi (Maltepe) konumundadır.\n"
                 f"• Her şubede 4 kategoride {len(rooms)} oda (Tek Kişilik, Çift Kişilik, Aile, Suit)\n"
-                "• Özellikler: Harita üzerinden şube seçimi, dinamik/sezonluk fiyatlandırma, TR/EN dil ve USD/TRY/EUR desteği, anında PDF fiş & QR kod, 7/24 destek ve sesli asistan Jarvis.",
+                "• Özellikler: Harita üzerinden şube seçimi, dinamik/sezonluk fiyatlandırma, TR/EN dil ve TRY/EUR/RUB/BAM desteği, anında PDF fiş & QR kod, 7/24 destek ve sesli asistan Jarvis.",
                 f"LoftHouse, İstanbul Marmara Külliyesi dahil {len(branches)} farklı ülkede şubesi bulunan modern bir butik otel zinciridir. Tüm detayları ekrana getirdim.",
             )
 

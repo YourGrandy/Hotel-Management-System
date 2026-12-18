@@ -6,7 +6,7 @@ from services import i18n
 
 
 def create_lang_currency_bar(parent, on_change) -> ctk.CTkFrame:
-    """Üst çubukta TR/EN dil ve Şube/USD/TRY/EUR para birimi seçici."""
+    """Üst çubukta TR/EN dil ve TRY/EUR/RUB/BAM para birimi seçici."""
     bar = ctk.CTkFrame(parent, fg_color="transparent")
 
     def on_lang(val: str):
@@ -17,12 +17,12 @@ def create_lang_currency_bar(parent, on_change) -> ctk.CTkFrame:
 
     def on_curr(val: str):
         mapping = {
-            i18n.t("local_currency"): "BRANCH",
-            "USD $": "USD",
             "TRY ₺": "TRY",
             "EUR €": "EUR",
+            "RUB ₽": "RUB",
+            "BAM / KM": "BAM",
         }
-        i18n.set_currency(mapping.get(val, "BRANCH"))
+        i18n.set_currency(mapping.get(val, "TRY"))
         if on_change:
             on_change()
 
@@ -44,14 +44,18 @@ def create_lang_currency_bar(parent, on_change) -> ctk.CTkFrame:
     lang_seg.set(i18n.get_lang().upper())
     lang_seg.pack(side="left", padx=(0, 8))
 
-    local_label = i18n.t("local_currency")
-    currency_options = [local_label, "USD $", "TRY ₺", "EUR €"]
-    cur_rev = {"BRANCH": local_label, "USD": "USD $", "TRY": "TRY ₺", "EUR": "EUR €"}
+    currency_options = ["TRY ₺", "EUR €", "RUB ₽", "BAM / KM"]
+    cur_rev = {
+        "TRY": "TRY ₺",
+        "EUR": "EUR €",
+        "RUB": "RUB ₽",
+        "BAM": "BAM / KM",
+    }
     curr_menu = ctk.CTkOptionMenu(
         bar,
         values=currency_options,
         command=on_curr,
-        width=92,
+        width=112,
         height=28,
         corner_radius=14,
         fg_color=theme.PANEL,
@@ -62,6 +66,6 @@ def create_lang_currency_bar(parent, on_change) -> ctk.CTkFrame:
         dropdown_hover_color=theme.FIELD,
         font=theme.body(11, "bold"),
     )
-    curr_menu.set(cur_rev.get(i18n.get_currency(), "Local"))
+    curr_menu.set(cur_rev.get(i18n.get_currency(), "TRY ₺"))
     curr_menu.pack(side="left")
     return bar

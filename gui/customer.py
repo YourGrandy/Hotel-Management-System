@@ -11,6 +11,12 @@ from PIL import Image, ImageDraw, ImageFilter, ImageOps, ImageTk
 from tkcalendar import DateEntry
 from models.entities import DEFAULT_BRANCH_ID
 from services import gmaps, i18n, pricing as pricing_svc
+from services.phone import (
+    PHONE_COUNTRY_DETAILS,
+    PHONE_COUNTRY_OPTIONS,
+    combine_phone_number,
+    validate_local_phone_number,
+)
 from . import theme
 from .widgets import label, entry, button, text, scale_of
 from .payment import PaymentDialog
@@ -1537,15 +1543,132 @@ class CustomerPanel(ctk.CTkFrame):
         email_entry.pack(fill="x", pady=(0, 10))
 
         self._dialog_caption(form, "PHONE NUMBER *")
-        phone_entry = entry(form, text="e.g. +387 61 123 456", width=420, height=38)
-        phone_entry.pack(fill="x", pady=(0, 10))
+        phone_row = ctk.CTkFrame(form, fg_color="transparent")
+        phone_row.pack(fill="x", pady=(0, 10))
+        selected_phone_country = "BA +387"
+        phone_country_popup = None
+        phone_entry = entry(
+            phone_row,
+            text=PHONE_COUNTRY_DETAILS[selected_phone_country]["example"],
+            width=280,
+            height=38,
+        )
+        phone_entry.pack(side="right", fill="x", expand=True)
+
+        def phone_popup_is_open():
+            return (
+                phone_country_popup is not None
+                and phone_country_popup.winfo_exists()
+                and phone_country_popup.winfo_viewable()
+            )
+
+        def dismiss_phone_country_popup():
+            if phone_popup_is_open():
+                phone_country_popup.withdraw()
+
+        def choose_phone_country(country_option):
+            nonlocal selected_phone_country
+            selected_phone_country = country_option
+            phone_country_button.configure(text=f"{country_option} ▼")
+            phone_entry.configure(
+                placeholder_text=PHONE_COUNTRY_DETAILS[country_option]["example"]
+            )
+            dismiss_phone_country_popup()
+            phone_country_button.focus_set()
+
+        def toggle_phone_country_popup():
+            nonlocal phone_country_popup
+            if phone_popup_is_open():
+                dismiss_phone_country_popup()
+                return
+
+            if phone_country_popup is None or not phone_country_popup.winfo_exists():
+                phone_country_popup = ctk.CTkToplevel(dialog)
+                phone_country_popup.withdraw()
+                phone_country_popup.overrideredirect(True)
+                phone_country_popup.transient(dialog)
+                phone_country_popup.configure(fg_color=theme.PANEL)
+                country_list = ctk.CTkScrollableFrame(
+                    phone_country_popup,
+                    width=160,
+                    height=230,
+                    fg_color=theme.PANEL,
+                    corner_radius=10,
+                    border_width=1,
+                    border_color=theme.FIELD,
+                    scrollbar_fg_color=theme.PANEL,
+                    scrollbar_button_color=theme.GOLD,
+                    scrollbar_button_hover_color=theme.GOLD_HOVER,
+                )
+                country_list.pack(fill="both", expand=True)
+                for country_option in PHONE_COUNTRY_OPTIONS:
+                    button(
+                        country_list,
+                        text=country_option,
+                        command=lambda option=country_option: choose_phone_country(option),
+                        width=145,
+                        height=32,
+                        corner_radius=7,
+                        size=theme.TEXT_BODY,
+                        weight="normal",
+                        kind="ghost",
+                    ).pack(fill="x", padx=3, pady=1)
+                phone_country_popup.bind(
+                    "<Escape>",
+                    lambda _event: dismiss_phone_country_popup(),
+                )
+
+            popup_width = 170
+            popup_height = 240
+            x = phone_country_button.winfo_rootx()
+            y = phone_country_button.winfo_rooty() + phone_country_button.winfo_height()
+            screen_width = phone_country_button.winfo_screenwidth()
+            screen_height = phone_country_button.winfo_screenheight()
+            if y + popup_height > screen_height:
+                y = phone_country_button.winfo_rooty() - popup_height
+            x = max(0, min(x, screen_width - popup_width))
+            y = max(0, y)
+            phone_country_popup.geometry(
+                f"{popup_width}x{popup_height}+{x}+{y}"
+            )
+            phone_country_popup.deiconify()
+            phone_country_popup.lift()
+            phone_country_popup.focus_force()
+
+        phone_country_button = ctk.CTkButton(
+            phone_row,
+            text=f"{selected_phone_country} ▼",
+            command=toggle_phone_country_popup,
+            width=130,
+            height=38,
+            corner_radius=10,
+            fg_color=theme.PANEL,
+            hover_color=theme.FIELD,
+            text_color=theme.WHITE,
+            font=theme.body(theme.TEXT_BODY),
+            border_width=1,
+            border_color=theme.FIELD,
+        )
+        phone_country_button.pack(side="left", padx=(0, 8))
+
+        def dismiss_phone_popup_on_dialog_click(event):
+            if phone_popup_is_open() and event.widget is not phone_country_button:
+                dismiss_phone_country_popup()
+
+        dialog.bind("<Button-1>", dismiss_phone_popup_on_dialog_click, add="+")
+
+        def handle_booking_escape(_event=None):
+            if phone_popup_is_open():
+                dismiss_phone_country_popup()
+                return "break"
+            dialog.destroy()
 
         def submit_booking(event=None):
             guest_name = name_entry.get().strip()
             guest_email = email_entry.get().strip()
-            guest_phone = phone_entry.get().strip()
+            local_phone = phone_entry.get().strip()
 
-            if not guest_name or not guest_email or not guest_phone:
+            if not guest_name or not guest_email or not local_phone:
                 messagebox.showwarning(
                     i18n.t("missing_details"),
                     i18n.t("fill_contact_details"),
@@ -1553,6 +1676,19 @@ class CustomerPanel(ctk.CTkFrame):
                 )
                 return
 
+            phone_error = validate_local_phone_number(
+                selected_phone_country,
+                local_phone,
+            )
+            if phone_error:
+                messagebox.showwarning(
+                    i18n.t("invalid_phone"),
+                    phone_error,
+                    parent=dialog,
+                )
+                return
+
+            guest_phone = combine_phone_number(selected_phone_country, local_phone)
             try:
                 self.hotel.validate_guest_details(guest_name, guest_email, guest_phone)
             except ValueError as err:
@@ -1613,7 +1749,7 @@ class CustomerPanel(ctk.CTkFrame):
 
         for field in (name_entry, email_entry, phone_entry):
             field.bind("<Return>", submit_booking)
-        dialog.bind("<Escape>", lambda e: dialog.destroy())
+        dialog.bind("<Escape>", handle_booking_escape)
         name_entry.focus_set()
 
         button(
@@ -1871,8 +2007,13 @@ class CustomerPanel(ctk.CTkFrame):
 
         label(
             summary,
-            text=f"{i18n.t('room_label')} #{reservation.room_id} ({i18n.translate(reservation.room_name)})   •   "
-                 f"{i18n.t('rate_label', 'Rate')}: {branch.format_price(reservation.price_per_night)} {i18n.t('per_night')}",
+            text=(
+                f"{i18n.t('room_label')} #{reservation.room_id} "
+                f"({i18n.translate(reservation.room_name)})   •   "
+                f"{i18n.t('rate_label', 'Rate')}: "
+                f"{i18n.format_price(reservation.price_per_night, branch)} "
+                f"{i18n.t('per_night')}"
+            ),
             size=theme.TEXT_BODY
         ).pack(anchor="w", padx=18)
 
@@ -1960,7 +2101,7 @@ class CustomerPanel(ctk.CTkFrame):
                 i18n.tf(
                     "reservation_updated_message",
                     reservation_id=updated.reservation_id,
-                    price=branch.format_price(updated.total_price),
+                    price=i18n.format_price(updated.total_price, branch),
                 )
             )
             self.check_availability()
