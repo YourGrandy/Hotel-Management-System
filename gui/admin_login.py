@@ -11,8 +11,7 @@ class AdminLogin(ctk.CTkFrame):
         self.master = master 
         self.hotel = hotel
 
-        # same Return button as in the customer panel header
-        button(self, text="←  Return", command=lambda: self.hotel.show('welcome'), width=120, height=38,
+        button(self, text="←  Return", command=lambda: self.hotel.show("customer"), width=120, height=38,
                corner_radius=19, kind="ghost", border_width=1, border_color=theme.FIELD
                ).pack(anchor="nw", padx=35, pady=20)
 

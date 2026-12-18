@@ -1395,7 +1395,11 @@ class JarvisAssistant:
                 {"navigate": destination},
             )
         if any(k in q for k in ("home page", "welcome screen", "go home")):
-            return self._reply("Returning to the welcome screen.", "Returning home.", {"navigate": "welcome"})
+            return self._reply(
+                "Returning to the main page.",
+                "Returning home.",
+                {"navigate": "customer"},
+            )
 
         code_match = re.search(r"\blh-[a-z0-9]{4,10}\b", q)
         email_match = re.search(r"\b[^@\s]+@[^@\s]+\.[^@\s]+\b", q)
@@ -1956,7 +1960,11 @@ class JarvisAssistant:
                 {"navigate": target},
             )
         if any(k in q for k in ("ana ekran", "karşılama", "karsilama", "başlangıç", "baslangic", "welcome")):
-            return self._reply("Karşılama ekranına dönüyorum.", "Ana ekrana dönüyorum.", {"navigate": "welcome"})
+            return self._reply(
+                "Ana sayfaya dönüyorum.",
+                "Ana sayfaya dönüyorum.",
+                {"navigate": "customer"},
+            )
 
         # 5. Doğrudan rezervasyon kodu veya e-posta sorgusu
         email_match = re.search(r"\b[^@\s]+@[^@\s]+\.[^@\s]+\b", q)

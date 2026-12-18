@@ -10,12 +10,11 @@ from services import i18n
 from gui.admin import MyAdminPage
 from gui.admin_login import AdminLogin
 from gui.customer import CustomerPanel
-from gui.welcome import WelcomeScreen
 from .validators import parse_date
 
 ADMIN_USERNAME = "Arsenii"
 ADMIN_PASSWORD_HASH = "67"
-PAGES = {"customer": CustomerPanel, "login": AdminLogin, "admin": MyAdminPage, "welcome": WelcomeScreen}
+PAGES = {"customer": CustomerPanel, "login": AdminLogin, "admin": MyAdminPage}
 
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 

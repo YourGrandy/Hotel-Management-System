@@ -76,4 +76,4 @@ class MyAdminPage(ctk.CTkFrame):
 
     def logout(self):
         self.hotel.isAdmin = False
-        self.hotel.show("welcome")
+        self.hotel.show("customer")

@@ -465,13 +465,28 @@ class CustomerPanel(ctk.CTkFrame):
             side="right", padx=(18, 0)
         )
 
+        self.admin_nav_button = ctk.CTkButton(
+            self.nav_inner,
+            text=i18n.t("nav_admin", "Admin"),
+            command=lambda: self.hotel.show("admin"),
+            width=92,
+            height=34,
+            corner_radius=17,
+            fg_color="transparent",
+            hover_color=theme.FIELD,
+            text_color=theme.GOLD,
+            border_width=1,
+            border_color=theme.GOLD,
+            font=theme.body(14, "bold"),
+        )
+        self.admin_nav_button.pack(side="right", padx=(18, 0))
+
         links = [
-            (i18n.t("nav_admin", "Admin"), lambda: self.hotel.show("admin")),
             (i18n.t("nav_my_res", "My Reservation"), lambda: self.scroll_to(self.manage_section)),
             (i18n.t("nav_reviews", "Reviews & Support"), lambda: self.scroll_to(self.testimonials_section)),
             (i18n.t("nav_destinations", "Destinations"), lambda: self.scroll_to(self.map_section)),
             (i18n.t("nav_rooms", "Rooms"), lambda: self.scroll_to(self.rooms_section)),
-            (i18n.t("nav_home", "Home"), self.go_back_to_welcome),
+            (i18n.t("nav_home", "Home"), self.go_to_home),
         ]
         for link_text, command in links:  # packed from the right, so the list is reversed
             self._link(self.nav_inner, link_text, command, size=14).pack(side="right", padx=(18, 0))
@@ -1878,7 +1893,7 @@ class CustomerPanel(ctk.CTkFrame):
         explore.grid(row=0, column=1, sticky="nw")
         label(explore, text="Explore", size=theme.TEXT_LEAD, serif=True).pack(anchor="w", pady=(4, 12))
         for link_text, command in (
-            ("Home", self.go_back_to_welcome),
+            ("Home", self.go_to_home),
             ("Rooms", lambda: self.scroll_to(self.rooms_section)),
             ("Destinations", lambda: self.scroll_to(self.map_section)),
             ("My Reservation", lambda: self.scroll_to(self.manage_section)),
@@ -1922,5 +1937,5 @@ class CustomerPanel(ctk.CTkFrame):
             self._story_columns = story_columns
             self._grid_cards(self._story_cards, story_columns)
 
-    def go_back_to_welcome(self):
-        self.hotel.show('welcome')
+    def go_to_home(self):
+        self.scroll_to(self.hero_section)

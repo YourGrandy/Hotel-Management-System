@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from services import i18n
 from services.jarvis import JarvisAssistant
+from services.hotel_system import PAGES
 
 
 class FakeHotel:
@@ -79,6 +80,16 @@ class JarvisLanguageTests(unittest.TestCase):
         self.assertEqual(i18n.get_lang(), "tr")
         self.assertIn("Türkçe", reply)
         self.assertEqual(action, {"refresh": True})
+
+    def test_home_commands_return_to_customer_panel(self):
+        for language, command in (("en", "go home"), ("tr", "ana ekran")):
+            with self.subTest(language=language):
+                i18n.set_lang(language)
+                _reply, action = self.assistant.respond(command)
+                self.assertEqual(action, {"navigate": "customer"})
+
+    def test_welcome_screen_is_not_an_active_page(self):
+        self.assertNotIn("welcome", PAGES)
 
 
 if __name__ == "__main__":
