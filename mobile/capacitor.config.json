@@ -1,0 +1,10 @@
+{
+  "appId": "com.lofthouse.app",
+  "appName": "LoftHouse",
+  "webDir": "dist",
+  "backgroundColor": "#252B33",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  }
+}

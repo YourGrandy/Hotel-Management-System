@@ -1,0 +1,230 @@
+/* Visual tokens, copied from gui/theme.py (the single source of truth for the desktop app). */
+:root {
+  --bg: #252B33;
+  --panel: #2E343D;
+  --field: #4E535C;
+  --gold: #D4C07F;
+  --gold-hover: #BFAA66;
+  --white: #FFFFFF;
+  --muted: #AEB4BD;
+  --red: #B4544C;
+  --red-hover: #97433C;
+  /* lighter red for error text only: --red on --bg is too dark for small text (contrast 2.6:1) */
+  --red-text: #E08A82;
+
+  --heading: Georgia, 'Times New Roman', serif;
+  --body: Arial, Helvetica, sans-serif;
+
+  /* type scale in px, same numbers as theme.py; the hero heading is smaller on a phone */
+  --text-small: 11px;
+  --text-body: 13px;
+  --text-lead: 15px;
+  --text-title: 19px;
+  --text-section: 26px;
+  --text-hero: 32px;
+
+  --side-padding: 20px;
+  --section-gap: 72px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--white);
+  font-family: var(--body);
+  font-size: var(--text-body);
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+/* ---------- shared pieces (desktop: widgets.py button(), CustomerPanel._pill) ---------- */
+
+.caption {
+  font-family: var(--heading);
+  font-size: var(--text-small);
+  font-weight: bold;
+  color: var(--gold);
+  letter-spacing: 0.04em;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: 19px;
+  font-family: var(--body);
+  font-size: var(--text-body);
+  font-weight: bold;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.btn-gold {
+  background: var(--gold);
+  color: var(--bg);
+}
+
+.btn-gold:hover {
+  background: var(--gold-hover);
+}
+
+.btn-pill {
+  min-width: 130px;
+  background: transparent;
+  border-color: var(--gold);
+  color: var(--white);
+}
+
+.btn-pill:hover {
+  background: var(--field);
+}
+
+.btn-pill.is-selected {
+  background: var(--gold);
+  color: var(--bg);
+}
+
+.btn:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+/* desktop kind="ghost" with a border: Edit Booking, Cancel in dialogs */
+.btn-ghost {
+  background: transparent;
+  border-color: var(--field);
+  color: var(--white);
+}
+
+.btn-ghost:hover {
+  background: var(--field);
+}
+
+.btn-ghost.is-gold {
+  border-color: var(--gold);
+}
+
+.btn-danger {
+  background: var(--red);
+  color: var(--white);
+}
+
+.btn-danger:hover {
+  background: var(--red-hover);
+}
+
+/* text fields of the dialogs (widgets.py entry()) */
+.text-input {
+  display: block;
+  width: 100%;
+  height: 42px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--field);
+  font-size: var(--text-body);
+  color-scheme: dark;
+  outline: none;
+}
+
+.text-input::placeholder {
+  color: var(--muted);
+}
+
+.text-input:focus {
+  border-color: var(--gold);
+}
+
+/* ---------- dialogs (booking and edit share the same parts, as on the desktop) ---------- */
+
+.dialog-summary {
+  padding: 14px 18px;
+  border: 1px solid var(--gold);
+  border-radius: 16px;
+  background: var(--panel);
+}
+
+.dialog-summary p {
+  margin: 4px 0 0;
+}
+
+.dialog-caption {
+  display: block;
+  margin: 14px 0 4px;
+  font-family: var(--heading);
+  font-size: var(--text-small);
+  color: var(--gold);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.dialog-actions .btn {
+  height: 40px;
+  border-radius: 20px;
+}
+
+.dialog-actions .btn-gold {
+  flex: 1;
+}
+
+/* messages from the server or from checks, e.g. "Room #101 is already booked..." */
+.error {
+  margin: 12px 0 0;
+  font-size: var(--text-body);
+  color: var(--red-text);
+}
+
+.btn-sold-out {
+  background: transparent;
+  border-color: var(--red);
+  color: var(--red);
+  cursor: default;
+}
+
+.price {
+  font-family: var(--body);
+  font-weight: bold;
+  color: var(--gold);
+}
+
+/* anchors land below the sticky navigation bar */
+[id] {
+  scroll-margin-top: 90px;
+}
+
+.section {
+  padding: var(--section-gap) var(--side-padding) 0;
+  max-width: 1140px;
+  margin: 0 auto;
+}

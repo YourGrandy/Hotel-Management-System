@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- brand colors, same values as gui/theme.py (BG and GOLD) -->
+    <color name="ic_launcher_background">#252B33</color>
+    <color name="brand_charcoal">#252B33</color>
+    <color name="brand_gold">#D4C07F</color>
+</resources>

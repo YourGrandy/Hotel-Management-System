@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- LoftHouse monogram "LH" from the brand book wordmark (generated) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="31.340" android:translateY="35.014" android:scaleX="1.4955" android:scaleY="1.4955">
+        <path android:fillColor="@color/brand_gold" android:pathData="M0.441406 25V0.390625H3.5V21.9766H13.6602V25H0.441406Z" />
+        <group android:translateX="-36.004">
+            <path android:fillColor="@color/brand_gold" android:pathData="M51.6641 25V0.390625H54.7227V11.1133H57.8867V14.1016H54.7227V25H51.6641ZM59.6445 14.1016V11.1133H62.7734V0.390625H65.8672V25H62.7734V14.1016H59.6445Z" />
+        </group>
+    </group>
+</vector>
