@@ -4,6 +4,10 @@ import datetime
 from datetime import date
 from tkinter import messagebox
 import customtkinter as ctk
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from matplotlib.figure import Figure
+from matplotlib.patches import Patch
+from matplotlib.ticker import MaxNLocator
 
 from . import theme
 from .widgets import label, button, Form, Table
@@ -44,57 +48,219 @@ class Dashboard(ctk.CTkFrame):
     def __init__(self, master, hotel):
         super().__init__(master=master, fg_color=theme.BG)
         self.hotel = hotel
-        self.body = ctk.CTkFrame(self, fg_color="transparent")
-        self.body.pack(fill="both", expand=True)
-        top_frame = ctk.CTkFrame(self.body, fg_color="transparent")
-        top_frame.pack(side="top", expand=True, anchor="center")
-        self.form = Form(top_frame, [("date", "Date (YYYY-MM-DD)", "YYYY-MM-DD")])
-        self.form.set("date", str(date.today()))
-        self.form.pack(expand=True, side="left", anchor="s")
-        btn = button(top_frame, "Show", command=self.refresh, kind="gold")
-        btn.pack(side="left", expand=True, anchor="s", pady=6)
-        self.row = ctk.CTkFrame(self.body, fg_color="transparent")
-        self.row.pack(fill="x")
+        controls = ctk.CTkFrame(self, fg_color="transparent")
+        controls.pack(fill="x", pady=(0, 2))
+        self.form = Form(
+            controls,
+            [("date", i18n.t("date"), "YYYY-MM-DD")],
+            columns=1,
+            width=175,
+        )
+        self.displayed_day = str(date.today())
+        self.form.set("date", self.displayed_day)
+        self.form.pack(side="left")
+        button(
+            controls,
+            i18n.t("show"),
+            command=self.refresh,
+            kind="gold",
+            width=96,
+            height=32,
+        ).pack(side="left", padx=(0, 6), pady=(17, 0))
+
+        self.cards_holder = ctk.CTkFrame(self, fg_color="transparent")
+        self.cards_holder.pack(fill="x")
+        self.chart_row = ctk.CTkFrame(self, fg_color="transparent")
+        self.chart_row.pack(fill="both", expand=True, pady=(4, 0))
+        self.chart_row.grid_columnconfigure((0, 1), weight=1, uniform="dashboard_chart")
+        self.chart_row.grid_rowconfigure(0, weight=1)
         self.refresh()
 
     def refresh(self):
         day = self.form.values()["date"]
         info = self.hotel.occupancy(day)
-        for child in self.row.winfo_children():
-            child.destroy()
-        self.render(info)
-
-    def render(self, info):
+        daily_status = self.hotel.daily_status(day)
         stats = self.hotel.statistics()
-        cards(
-            self.row,
-            [
-                ("Total Rooms", info["total"]),
-                ("Occupied", info["occupied"]),
-                ("Free Rooms", info["free"]),
-                ("Occupancy Rate", f"{info['rate']:g}%"),
-                (
-                    "Active / Checked-In",
-                    i18n.tf(
-                        "active_checked_in_value",
-                        active=stats["active"],
-                        checked_in=stats["checked_in"],
-                    ),
+        self.displayed_day = day
+        for child in self.cards_holder.winfo_children():
+            child.destroy()
+        for child in self.chart_row.winfo_children():
+            child.destroy()
+        self._render_cards(info, stats)
+        self._render_charts(info, daily_status)
+
+    def _render_cards(self, info, stats):
+        items = [
+            (i18n.t("total_rooms"), info["total"]),
+            (i18n.t("occupied"), info["occupied"]),
+            (i18n.t("free_rooms"), info["free"]),
+            (i18n.t("occupancy_rate"), f"{info['rate']:g}%"),
+            (
+                i18n.t("active_checked_in"),
+                i18n.tf(
+                    "active_checked_in_value",
+                    active=stats["active"],
+                    checked_in=stats["checked_in"],
                 ),
-                ("Checked-Out", stats["checked_out"]),
-                (i18n.t("completed"), stats["completed"]),
-                ("Total Revenue", i18n.format_price(stats["revenue"])),
-                (
-                    "Rating / Tickets",
-                    i18n.tf(
-                        "rating_tickets_value",
-                        rating=stats["avg_rating"],
-                        tickets=stats["open_tickets"],
-                    ),
+            ),
+            (i18n.t("checked_out"), stats["checked_out"]),
+            (i18n.t("completed"), stats["completed"]),
+            (i18n.t("total_revenue"), i18n.format_price(stats["revenue"])),
+            (
+                i18n.t("rating_tickets"),
+                i18n.tf(
+                    "rating_tickets_value",
+                    rating=stats["avg_rating"],
+                    tickets=stats["open_tickets"],
                 ),
-            ],
-            columns=3,
+            ),
+        ]
+        for row_index, row_items in enumerate((items[:5], items[5:])):
+            row = ctk.CTkFrame(self.cards_holder, fg_color="transparent")
+            row.pack(fill="x", pady=(0, 2))
+            for column in range(len(row_items)):
+                row.grid_columnconfigure(column, weight=1, uniform=f"dashboard_stats_{row_index}")
+            for column, (caption, value) in enumerate(row_items):
+                box = ctk.CTkFrame(row, fg_color=theme.PANEL, corner_radius=12, height=70)
+                box.grid(row=0, column=column, padx=4, pady=3, sticky="nsew")
+                box.grid_propagate(False)
+                label(box, str(value), 18, theme.GOLD, weight="bold").pack(pady=(8, 1))
+                label(
+                    box,
+                    caption,
+                    10,
+                    theme.MUTED,
+                    wraplength=155,
+                ).pack(pady=(0, 7))
+
+    def _render_charts(self, info, daily_status):
+        occupancy_box = ctk.CTkFrame(self.chart_row, fg_color=theme.PANEL, corner_radius=12)
+        occupancy_box.grid(row=0, column=0, padx=(0, 5), sticky="nsew")
+        reservations_box = ctk.CTkFrame(self.chart_row, fg_color=theme.PANEL, corner_radius=12)
+        reservations_box.grid(row=0, column=1, padx=(5, 0), sticky="nsew")
+
+        label(
+            occupancy_box,
+            i18n.t("dashboard_room_occupancy"),
+            theme.TEXT_LEAD,
+            theme.GOLD,
+            serif=True,
+        ).pack(anchor="w", padx=14, pady=(10, 0))
+        self._render_occupancy_chart(occupancy_box, info)
+
+        label(
+            reservations_box,
+            i18n.t("dashboard_reservations_by_room_type"),
+            theme.TEXT_LEAD,
+            theme.GOLD,
+            serif=True,
+        ).pack(anchor="w", padx=14, pady=(10, 0))
+        self._render_room_type_chart(reservations_box, daily_status)
+
+    def _render_occupancy_chart(self, parent, info):
+        figure = Figure(figsize=(5, 2.8), facecolor=theme.PANEL)
+        axis = figure.subplots()
+        axis.set_facecolor(theme.PANEL)
+        values = [info["occupied"], info["free"]]
+        colors = [theme.GOLD, theme.FIELD]
+        if not sum(values):
+            values = [1]
+            colors = [theme.FIELD]
+        axis.pie(
+            values,
+            colors=colors,
+            startangle=90,
+            counterclock=False,
+            wedgeprops={"width": 0.42, "edgecolor": theme.PANEL, "linewidth": 2},
         )
+        axis.text(
+            0,
+            0,
+            f"{info['rate']:g}%",
+            ha="center",
+            va="center",
+            color=theme.GOLD,
+            fontsize=20,
+            fontweight="bold",
+        )
+        legend = axis.legend(
+            handles=[
+                Patch(facecolor=theme.GOLD, label=i18n.t("occupied")),
+                Patch(facecolor=theme.FIELD, label=i18n.t("free")),
+            ],
+            loc="lower center",
+            bbox_to_anchor=(0.5, -0.12),
+            ncol=2,
+            frameon=False,
+            fontsize=9,
+        )
+        for legend_text in legend.get_texts():
+            legend_text.set_color(theme.WHITE)
+        axis.set_aspect("equal")
+        axis.axis("off")
+        figure.subplots_adjust(left=0.1, right=0.9, top=0.98, bottom=0.18)
+        self._pack_chart(parent, figure)
+
+    def _render_room_type_chart(self, parent, daily_status):
+        counts = {room_type: 0 for room_type in ROOM_TYPES}
+        for room, reservation in daily_status:
+            if reservation is None:
+                continue
+            room_type = i18n.source_text(str(room.name)).strip()
+            matching_type = next(
+                (known_type for known_type in counts if known_type.casefold() == room_type.casefold()),
+                room_type,
+            )
+            counts[matching_type] = counts.get(matching_type, 0) + 1
+
+        room_types = list(counts)
+        values = [counts[room_type] for room_type in room_types]
+        figure = Figure(figsize=(5, 2.8), facecolor=theme.PANEL)
+        axis = figure.subplots()
+        axis.set_facecolor(theme.PANEL)
+        bars = axis.bar(
+            [i18n.translate(room_type) for room_type in room_types],
+            values,
+            color=theme.GOLD,
+            width=0.62,
+        )
+        max_count = max(values, default=0)
+        axis.set_ylim(0, max(max_count + 1, 1) * 1.15)
+        for bar, value in zip(bars, values):
+            if value == 0:
+                continue
+            axis.annotate(
+                str(value),
+                (bar.get_x() + bar.get_width() / 2, bar.get_height()),
+                xytext=(0, 4),
+                textcoords="offset points",
+                ha="center",
+                color=theme.WHITE,
+                fontsize=9,
+                fontweight="bold",
+            )
+        axis.grid(axis="y", color=theme.FIELD, alpha=0.55, linewidth=0.6)
+        axis.set_axisbelow(True)
+        axis.yaxis.set_major_locator(MaxNLocator(integer=True))
+        axis.tick_params(axis="x", colors=theme.WHITE, labelsize=8, pad=6)
+        axis.tick_params(axis="y", colors=theme.MUTED, labelsize=8)
+        axis.spines["top"].set_visible(False)
+        axis.spines["right"].set_visible(False)
+        axis.spines["left"].set_visible(False)
+        axis.spines["bottom"].set_color(theme.FIELD)
+        figure.subplots_adjust(left=0.06, right=0.98, top=0.96, bottom=0.22)
+        self._pack_chart(parent, figure)
+
+    @staticmethod
+    def _pack_chart(parent, figure):
+        canvas = FigureCanvasTkAgg(figure, master=parent)
+        canvas.get_tk_widget().configure(
+            bg=theme.PANEL,
+            highlightthickness=0,
+            borderwidth=0,
+        )
+        canvas.get_tk_widget().pack(fill="both", expand=True, padx=5, pady=(0, 4))
+        canvas.draw()
 
 
 class Rooms(ctk.CTkFrame):

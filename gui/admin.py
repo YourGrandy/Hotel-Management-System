@@ -25,6 +25,7 @@ class MyAdminPage(ctk.CTkFrame):
         self.menu_buttons = {}
         self.hotel = hotel
         self.current_section = "Dashboard"
+        self.current_view = None
         if self.hotel.jarvis is not None:
             self.hotel.jarvis.hide_overlay()
 
@@ -51,7 +52,10 @@ class MyAdminPage(ctk.CTkFrame):
 
         brand_name.pack(pady=(24, 4))
         admin_sidebar_label.pack(pady=(0, 14))
-        create_lang_currency_bar(menu, on_change=self.hotel.refresh_current_page).pack(pady=(0, 20))
+        create_lang_currency_bar(
+            menu,
+            on_change=self._refresh_localized_page,
+        ).pack(pady=(0, 20))
         button_frame.pack(fill="x", padx=20)
         button_frame.pack_propagate(False)
         log_out_btn = button(menu, text="Log out", command=self.logout, width=190, height=44)
@@ -77,6 +81,19 @@ class MyAdminPage(ctk.CTkFrame):
         label(section, name, 30, theme.GOLD, serif=True).pack(anchor="w", pady=(0, 12))
         view = SECTIONS[name](section, self.hotel)
         view.pack(fill="both", expand=True)
+        self.current_view = view
+
+    def _refresh_localized_page(self):
+        selected_day = None
+        if self.current_section == "Dashboard":
+            selected_day = self.current_view.displayed_day
+
+        self.hotel.refresh_current_page()
+
+        if selected_day is not None:
+            dashboard = self.hotel.page.current_view
+            dashboard.form.set("date", selected_day)
+            dashboard.refresh()
 
     def logout(self):
         self.hotel.isAdmin = False
