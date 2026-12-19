@@ -106,13 +106,27 @@ class Table(ctk.CTkFrame):
 
     def fill(self, rows):
         """rows = [(unique id, [cell values])]"""
+        # the admin panel refills tables automatically, so keep the chosen row and the scroll position
+        chosen = self.selected()
+        scroll_top = self.tree.yview()[0]
         self.tree.delete(*self.tree.get_children())
         for key, values in rows:
             self.tree.insert("", "end", iid=str(key), values=values)
+        if chosen and self.tree.exists(chosen):
+            self.tree.selection_set(chosen)
+        self.tree.yview_moveto(scroll_top)
 
     def selected(self):
         chosen = self.tree.selection()
         return chosen[0] if chosen else None
 
     def on_select(self, function):
-        self.tree.bind("<<TreeviewSelect>>", lambda _event: function())
+        last_selected = [None]  # a list, so the inner function can change it
+
+        def changed(_event):
+            # fill() selects the same row again; that must not overwrite a form the admin is editing
+            if self.selected() != last_selected[0]:
+                last_selected[0] = self.selected()
+                function()
+
+        self.tree.bind("<<TreeviewSelect>>", changed)
