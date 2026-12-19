@@ -118,5 +118,23 @@
         "total_price": 150.0,
         "status": "active",
         "branch": "germany"
+    },
+    {
+        "number": "LH-BAB189",
+        "guest": {
+            "first_name": "Arsenii",
+            "last_name": "",
+            "email": "sekastrashes@gmail.com",
+            "phone": "5536831355"
+        },
+        "room_number": 401,
+        "room_type": "Suite",
+        "check_in": "2026-12-19",
+        "check_out": "2026-12-20",
+        "guest_count": 2,
+        "price_per_night": 240.0,
+        "total_price": 240.0,
+        "status": "active",
+        "branch": "japan"
     }
 ]
