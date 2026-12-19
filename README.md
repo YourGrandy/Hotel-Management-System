@@ -35,6 +35,23 @@ or both are unavailable, Jarvis uses its local responses.
 Presentation (optional): `python presentation/launcher.py`
 opens the slides in the browser; the button on the last slide starts the app.
 
+Mobile customer page (needs Node.js and the running API below — rooms, hotels and bookings come from it):
+`cd mobile`, `npm install`, `npm run dev`, then open the printed address on a phone or in the browser's mobile view.
+
+API for the mobile page (FastAPI, uses the same `services/` and `data/` as the desktop app):
+`uvicorn api.main:app --reload --host 0.0.0.0` from the project root. Endpoints are listed at
+`http://localhost:8000/docs`; the Vue side calls them through `mobile/src/api.js`
+(set `VITE_API_URL` if the API is not on port 8000 of the same machine).
+
+Android app (Capacitor; needs Android Studio, which brings the Android SDK and Java 21):
+1. Start the API as above (with `--host 0.0.0.0`, so the phone can reach it).
+2. In `mobile/.env.app` set `VITE_API_URL`: `http://10.0.2.2:8000` for the emulator,
+   `http://<computer IPv4 from ipconfig>:8000` for a real phone in the same Wi-Fi.
+3. `cd mobile`, `npm run build:app` (builds the page and copies it into `android/`), `npm run android`
+   (opens the project in Android Studio), then press Run.
+
+Repeat `npm run build:app` after every change in `mobile/src`.
+
 ---
 
 ## 🇬🇧 English
