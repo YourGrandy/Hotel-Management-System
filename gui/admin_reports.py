@@ -24,11 +24,13 @@ def room_row(room):
 
 
 def button_row(parent, items):
-    """items = [(text, action, kind)]"""
+    """items = [(text, action, kind, optional button options)]"""
     row = ctk.CTkFrame(parent, fg_color="transparent")
     row.pack(anchor="w", pady=8)
-    for text, action, kind in items:
-        button(row, text, action, kind=kind).pack(side="left", padx=(0, 10))
+    for item in items:
+        text, action, kind, *options = item
+        button_options = options[0] if options else {}
+        button(row, text, action, kind=kind, **button_options).pack(side="left", padx=(0, 10))
 
 
 def cards(parent, items, columns=4):
@@ -362,8 +364,18 @@ class Reservations(ctk.CTkFrame):
             [
                 ("Save changes", self.save, "gold"),
                 ("Check-In", self.check_in, "gold"),
-                ("Check-Out", self.check_out, "ghost"),
-                ("PDF / QR", self.open_receipt, "ghost"),
+                (
+                    "Check-Out",
+                    self.check_out,
+                    "gold",
+                    {"border_width": 1, "border_color": theme.GOLD_HOVER},
+                ),
+                (
+                    "PDF / QR",
+                    self.open_receipt,
+                    "gold",
+                    {"border_width": 1, "border_color": theme.GOLD_HOVER},
+                ),
                 ("Cancel", self.cancel, "danger"),
             ],
         )
@@ -487,7 +499,12 @@ class CalendarView(ctk.CTkFrame):
 
         legend = ctk.CTkFrame(controls, fg_color="transparent")
         legend.pack(side="right")
-        for col, txt in (("#2E6F40", "Free"), (theme.GOLD, "Active"), ("#3B82F6", "Checked-In")):
+        for col, txt in (
+            ("#2E6F40", i18n.t("free")),
+            (theme.GOLD, i18n.t("active")),
+            ("#3B82F6", i18n.status_label("checked_in")),
+            (theme.CALENDAR_COMPLETED, i18n.status_label("completed")),
+        ):
             ctk.CTkLabel(
                 legend, text=f"■ {i18n.translate(txt)}", text_color=col, font=theme.body(11, "bold")
             ).pack(side="left", padx=6)
@@ -518,46 +535,156 @@ class CalendarView(ctk.CTkFrame):
 
         bid = None if self.selected_branch == "ALL" else self.selected_branch
         dates, rows = self.hotel.occupancy_grid(self.start_day, days=14, branch_id=bid)
-
-        ctk.CTkLabel(self.grid_holder, text=i18n.translate("Room"), font=theme.body(11, "bold"), text_color=theme.GOLD, width=78).grid(
-            row=0, column=0, padx=4, pady=6
+        today = date.today()
+        self.grid_holder.grid_columnconfigure(0, minsize=170)
+        ctk.CTkLabel(
+            self.grid_holder,
+            text=i18n.t("room_label"),
+            font=theme.body(11, "bold"),
+            text_color=theme.GOLD,
+            width=160,
+            anchor="w",
+        ).grid(
+            row=0,
+            column=0,
+            padx=6,
+            pady=6,
+            sticky="w",
         )
         for ci, d in enumerate(dates, start=1):
+            is_today = d == today
+            is_weekend = d.weekday() in (5, 6)
             ctk.CTkLabel(
                 self.grid_holder,
                 text=f"{d.day:02d}\n{i18n.month_name(d.month, short=True)}",
                 font=theme.body(10, "bold"),
-                text_color=theme.GOLD if d.weekday() in (4, 5) else theme.MUTED,
+                text_color=theme.GOLD if is_today else theme.MUTED,
+                fg_color=theme.BRONZE if is_today else theme.BG if is_weekend else theme.PANEL,
+                corner_radius=5,
+                border_width=1 if is_today else 0,
+                border_color=theme.GOLD,
                 width=50,
-            ).grid(row=0, column=ci, padx=2, pady=4)
+            ).grid(row=0, column=ci, padx=1, pady=4, sticky="nsew")
 
         for ri, (room, cells) in enumerate(rows, start=1):
             ctk.CTkLabel(
                 self.grid_holder,
-                text=f"#{room.id} {i18n.translate(room.name)[:3]}",
+                text=f"#{room.id} {i18n.translate(room.name)}",
                 font=theme.body(11, "bold"),
                 text_color=theme.WHITE,
                 anchor="w",
+                width=160,
             ).grid(row=ri, column=0, padx=6, pady=2, sticky="w")
 
             for ci, res in enumerate(cells, start=1):
+                day = dates[ci - 1]
+                is_today = day == today
+                is_weekend = day.weekday() in (5, 6)
                 if res is None:
-                    bg, fg, txt = "#243B2C", "#86EFAC", "·"
-                elif res.status == "checked_in":
-                    bg, fg, txt = "#1E3A8A", "#BFDBFE", res.guest.first_name[:4]
+                    bg = theme.BG if is_weekend else "#243B2C"
+                    fg = theme.MUTED if is_weekend else "#86EFAC"
+                    txt = "·"
+                    corner_radius = 4
+                    padx = 1.5
                 else:
-                    bg, fg, txt = theme.GOLD, theme.BG, res.guest.first_name[:4]
+                    if res.status == "checked_in":
+                        bg, fg = "#1E3A8A", "#BFDBFE"
+                    elif res.status == "completed":
+                        bg, fg = theme.CALENDAR_COMPLETED, theme.WHITE
+                    else:
+                        bg, fg = theme.GOLD, theme.BG
+                    corner_radius = 0
+                    padx = 0
+                    cell_index = ci - 1
+                    previous_reservation = cells[cell_index - 1] if cell_index else None
+                    show_name = previous_reservation is None or (
+                        previous_reservation.reservation_id != res.reservation_id
+                    )
+                    txt = res.guest.first_name if show_name else ""
                 cell = ctk.CTkLabel(
                     self.grid_holder,
                     text=txt,
                     fg_color=bg,
                     text_color=fg,
-                    corner_radius=4,
+                    corner_radius=corner_radius,
+                    border_width=1 if is_today else 0,
+                    border_color=theme.GOLD,
                     width=48,
                     height=22,
-                    font=theme.body(10, "bold"),
+                    font=theme.body(9, "bold"),
+                    cursor="hand2" if res is not None else "arrow",
                 )
-                cell.grid(row=ri, column=ci, padx=1.5, pady=2)
+                cell.grid(row=ri, column=ci, padx=padx, pady=2, sticky="nsew")
+                if res is not None:
+                    cell.bind(
+                        "<Button-1>",
+                        lambda _event, current_room=room, reservation=res: self._show_reservation_details(
+                            current_room,
+                            reservation,
+                        ),
+                    )
+
+    def _show_reservation_details(self, room, reservation):
+        branch = self.hotel.get_branch(reservation.branch_id)
+        popup = ctk.CTkToplevel(self)
+        popup.title(i18n.t("calendar_reservation_details"))
+        popup.transient(self.winfo_toplevel())
+        popup.configure(fg_color=theme.BG)
+        popup.resizable(False, False)
+
+        details = ctk.CTkFrame(popup, fg_color=theme.PANEL, corner_radius=12)
+        details.pack(fill="both", expand=True, padx=14, pady=14)
+        label(
+            details,
+            i18n.t("calendar_reservation_details"),
+            theme.TEXT_TITLE,
+            theme.GOLD,
+            serif=True,
+        ).pack(anchor="w", padx=14, pady=(12, 8))
+
+        values = [
+            (i18n.t("calendar_reservation_number"), reservation.reservation_id),
+            (i18n.t("guest"), reservation.guest.full_name),
+            (i18n.t("branch"), branch.city if branch else reservation.branch_id),
+            (i18n.t("room_label"), f"#{room.id} {i18n.translate(room.name)}"),
+            (i18n.t("check_in"), reservation.check_in),
+            (i18n.t("check_out"), reservation.check_out),
+            (i18n.t("status"), i18n.status_label(reservation.status)),
+            (i18n.t("total"), i18n.format_price(reservation.total_price, branch)),
+        ]
+        for caption, value in values:
+            row = ctk.CTkFrame(details, fg_color="transparent")
+            row.pack(fill="x", padx=14, pady=3)
+            row.grid_columnconfigure(1, weight=1)
+            label(row, caption, 12, theme.MUTED, width=112, anchor="w").grid(
+                row=0,
+                column=0,
+                sticky="w",
+                padx=(0, 8),
+            )
+            label(
+                row,
+                str(value),
+                12,
+                theme.WHITE,
+                weight="bold",
+                wraplength=245,
+                justify="left",
+                anchor="w",
+            ).grid(row=0, column=1, sticky="w")
+
+        button(details, "Close", popup.destroy, kind="gold", width=100, height=32).pack(
+            anchor="e",
+            padx=14,
+            pady=(8, 12),
+        )
+        popup.update_idletasks()
+        width = max(420, popup.winfo_reqwidth())
+        height = max(460, popup.winfo_reqheight())
+        x = self.winfo_rootx() + (self.winfo_width() - width) // 2
+        y = self.winfo_rooty() + (self.winfo_height() - height) // 2
+        popup.geometry(f"{width}x{height}+{max(0, x)}+{max(0, y)}")
+        popup.grab_set()
 
 
 class GuestsView(ctk.CTkFrame):
@@ -589,6 +716,7 @@ class GuestsView(ctk.CTkFrame):
         )
         table = Table(self, self.COLUMNS, height=13)
         table.pack(fill="x", pady=(8, 0))
+        table.tree.tag_configure("vip", foreground=theme.GOLD)
         rows = [
             (
                 idx,
@@ -605,6 +733,9 @@ class GuestsView(ctk.CTkFrame):
             for idx, g in enumerate(guests, start=1)
         ]
         table.fill(rows)
+        for idx, guest in enumerate(guests, start=1):
+            if guest["tier"] == "VIP":
+                table.tree.item(str(idx), tags=("vip",))
 
 
 class FeedbackView(ctk.CTkFrame):
