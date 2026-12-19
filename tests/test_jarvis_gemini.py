@@ -587,5 +587,54 @@ class GeminiTests(unittest.TestCase):
         overlay._set_status.assert_called_with(i18n.t("jarvis_ready"), unittest.mock.ANY)
 
 
+class JarvisOverlayVisibilityTests(unittest.TestCase):
+    def setUp(self):
+        self.overlay = object.__new__(JarvisOverlay)
+        self.overlay.hotel = SimpleNamespace(current_page_name="admin")
+        self.overlay.bg_mic_fab = Mock()
+        self.overlay.fab = Mock()
+        self.overlay.panel = Mock()
+        self.overlay.is_open = False
+
+    def test_raise_overlay_hides_jarvis_controls_on_admin_page(self):
+        self.overlay.raise_overlay()
+
+        self.overlay.bg_mic_fab.place_forget.assert_called_once_with()
+        self.overlay.fab.place_forget.assert_called_once_with()
+        self.overlay.panel.place_forget.assert_called_once_with()
+        self.overlay.bg_mic_fab.lift.assert_not_called()
+        self.overlay.fab.lift.assert_not_called()
+
+    def test_raise_overlay_restores_controls_on_customer_page(self):
+        self.overlay.hotel.current_page_name = "customer"
+
+        self.overlay.raise_overlay()
+
+        self.overlay.bg_mic_fab.place.assert_called_once_with(
+            relx=1.0,
+            rely=1.0,
+            x=-170,
+            y=-24,
+            anchor="se",
+        )
+        self.overlay.fab.place.assert_called_once_with(
+            relx=1.0,
+            rely=1.0,
+            x=-24,
+            y=-24,
+            anchor="se",
+        )
+        self.overlay.bg_mic_fab.lift.assert_called_once_with()
+        self.overlay.fab.lift.assert_called_once_with()
+
+    def test_open_does_not_show_jarvis_on_admin_page(self):
+        self.overlay.assistant = SimpleNamespace(play_chime=Mock())
+        self.overlay.open()
+
+        self.assertFalse(self.overlay.is_open)
+        self.overlay.panel.place.assert_not_called()
+        self.overlay.assistant.play_chime.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

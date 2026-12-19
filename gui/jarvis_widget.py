@@ -335,10 +335,23 @@ class JarvisOverlay:
 
     # ── Görünürlük & Katman Yönetimi ─────────────────────────────────────────
     def raise_overlay(self):
+        if self.hotel.current_page_name != "customer":
+            self.hide_overlay()
+            return
+        self.bg_mic_fab.place(relx=1.0, rely=1.0, x=-170, y=-24, anchor="se")
+        self.fab.place(relx=1.0, rely=1.0, x=-24, y=-24, anchor="se")
         self.bg_mic_fab.lift()
         self.fab.lift()
         if self.is_open:
             self.panel.lift()
+
+    def hide_overlay(self):
+        self.bg_mic_fab.place_forget()
+        self.fab.place_forget()
+        if self.is_open:
+            self.close()
+        else:
+            self.panel.place_forget()
 
     def toggle(self):
         if self.is_open:
@@ -347,6 +360,8 @@ class JarvisOverlay:
             self.open()
 
     def open(self):
+        if self.hotel.current_page_name != "customer":
+            return
         self.is_open = True
         self.assistant.play_chime()
         self.panel.place(relx=1.0, rely=1.0, x=-24, y=-80, anchor="se")

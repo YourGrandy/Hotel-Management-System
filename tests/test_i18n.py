@@ -55,6 +55,22 @@ class TranslationTests(unittest.TestCase):
         i18n.set_lang("en")
         self.assertEqual(i18n.tf("view_rooms_branch", city="Berlin"), "View Rooms in Berlin")
 
+    def test_analytics_labels_follow_selected_language(self):
+        i18n.set_lang("tr")
+        self.assertEqual(i18n.translate("Analytics"), "Analitik")
+        self.assertEqual(i18n.t("analytics_total_revenue"), "Toplam Gelir")
+        self.assertEqual(
+            i18n.tf("analytics_cancelled_summary", count=2, percent=25),
+            "2 iptal • 25%",
+        )
+
+        i18n.set_lang("en")
+        self.assertEqual(i18n.t("analytics_total_revenue"), "Total Revenue")
+        self.assertEqual(
+            i18n.tf("analytics_cancelled_summary", count=2, percent=25),
+            "2 cancelled • 25%",
+        )
+
     def test_supported_currency_rates_and_symbols(self):
         self.assertEqual(set(i18n.CURRENCY_META), {"TRY", "EUR", "RUB", "BAM"})
         expected_prices = {

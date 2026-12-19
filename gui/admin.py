@@ -5,9 +5,11 @@ from .widgets import button, label
 from . import theme
 from .topbar_controls import create_lang_currency_bar
 from .admin_reports import Dashboard, Rooms, Reservations, CalendarView, GuestsView, FeedbackView
+from .admin_analytics import Analytics
 
 SECTIONS = {
     "Dashboard": Dashboard,
+    "Analytics": Analytics,
     "Rooms": Rooms,
     "Reservations": Reservations,
     "Calendar": CalendarView,
@@ -23,6 +25,8 @@ class MyAdminPage(ctk.CTkFrame):
         self.menu_buttons = {}
         self.hotel = hotel
         self.current_section = "Dashboard"
+        if self.hotel.jarvis is not None:
+            self.hotel.jarvis.hide_overlay()
 
         menu = ctk.CTkFrame(self, width=250, corner_radius=0, fg_color=theme.PANEL)
         menu.pack(side="left", fill="y")

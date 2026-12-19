@@ -7,6 +7,7 @@
 | BG         | #252B33 | Main background          |
 | GOLD       | #D4C07F | Primary actions, accents |
 | GOLD_HOVER | #BFAA66 | Primary button hover     |
+| BRONZE     | #5B3D24 | Analytics chart gradient |
 | WHITE      | #FFFFFF | Primary text             |
 | FIELD      | #4E535C | Input field background   |
 
