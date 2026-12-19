@@ -16,12 +16,15 @@ SECTIONS = {
     "Guests": GuestsView,
     "Feedback": FeedbackView,
 }
+# how often the panel checks whether rooms or reservations were changed elsewhere
+AUTO_REFRESH_MS = 2000
 
 
 class MyAdminPage(ctk.CTkFrame):
     def __init__(self, master, hotel, **options):
         super().__init__(master, fg_color=theme.BG)
         self.holder = None
+        self.view = None
         self.menu_buttons = {}
         self.hotel = hotel
         self.current_section = "Dashboard"
