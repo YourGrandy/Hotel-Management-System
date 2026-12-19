@@ -109,6 +109,21 @@ Hotels (branches) are described in data/branches.json. Choosing a hotel
 (location menu, map pin or pill) changes the hero photo, room photos
 (assets/branches/<id>/, falling back to assets/rooms/), currency and contacts.
 
+### Mobile App Icon and Splash
+
+- App icon: the monogram "LH" — the L and H of the brand book wordmark
+  (presentation/presentations/design/brand-book-a4.html) placed side by side,
+  GOLD on BG. Android uses a vector adaptive icon (also the themed icon).
+- Launch screen: BG with the same monogram (Android 12+ system splash and
+  `drawable/splash.xml` for older versions).
+- Animated splash (`mobile/src/components/SplashScreen.vue`): starts with
+  the monogram at the launch icon's size, L and H slide apart into the
+  "LoftHouse" wordmark, the other letters fade in, then a gold line and the
+  letter-spaced tagline "BOUTIQUE HOTELS". About 2 s; only fades with the
+  system "reduce motion" setting.
+- Error text on dark backgrounds uses `--red-text` (a lighter RED):
+  RED itself is too dark for small text.
+
 ## 7. Images and Assets
 
 - Keep images in the project's existing asset directory.
