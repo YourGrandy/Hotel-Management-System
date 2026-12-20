@@ -101,8 +101,10 @@ def _tr_lower(text: str) -> str:
 class JarvisAssistant:
     """LoftHouse yerleşik bilgilendirme rehberi, arka plan sesli komut ve çok turlu chatbot."""
 
-    def __init__(self, hotel):
+    def __init__(self, hotel, app=None):
         self.hotel = hotel
+        # the desktop App (gui/app.py), only read to know the hotel chosen on the shown page
+        self.app = app
         self.voice_enabled = True
         self.bg_listen_enabled = True
         self._say_proc = None
@@ -153,8 +155,11 @@ class JarvisAssistant:
             pass
         return ""
 
+    def _is_admin(self):
+        return bool(getattr(self.app, "is_admin", False))
+
     def _current_branch(self):
-        page_branch = getattr(self.hotel.page, "branch", None)
+        page_branch = getattr(getattr(self.app, "page", None), "branch", None)
         if page_branch is not None:
             return page_branch
         return self.hotel.get_branch(DEFAULT_BRANCH_ID)
@@ -1420,7 +1425,7 @@ class JarvisAssistant:
         if any(k in q for k in ("customer panel", "search rooms", "book a room")):
             return self._reply("Opening the customer panel.", "Opening the customer panel.", {"navigate": "customer"})
         if any(k in q for k in ("admin panel", "administration", "admin login")):
-            destination = "admin" if self.hotel.isAdmin else "login"
+            destination = "admin" if self._is_admin() else "login"
             return self._reply(
                 "Opening the admin panel." if destination == "admin" else "Opening the admin login screen.",
                 "Opening the administration area.",
@@ -1819,11 +1824,10 @@ class JarvisAssistant:
         if admin_login_m:
             username, password = admin_login_m.group(1), admin_login_m.group(2)
             if self.hotel.check_login(username, password):
-                self.hotel.isAdmin = True
                 return self._reply(
                     "Yönetici girişi doğrulandı. Yönetici panelini açıyorum.",
                     "Yönetici girişi doğrulandı, paneli açıyorum.",
-                    {"navigate": "admin"},
+                    {"admin_login": True, "navigate": "admin"},
                 )
             return self._reply("Kullanıcı adı veya şifre hatalı. Yönetici girişi yapılamadı.")
 
@@ -2012,7 +2016,7 @@ class JarvisAssistant:
         if any(k in q for k in ("müşteri panel", "musteri panel", "oda ara", "customer")):
             return self._reply("Müşteri panelini açıyorum.", "Müşteri panelini açıyorum.", {"navigate": "customer"})
         if any(k in q for k in ("yönetici panel", "yonetici panel", "admin panel", "admin aç", "admin ac", "yönetici giriş", "yonetici giris")):
-            target = "admin" if self.hotel.isAdmin else "login"
+            target = "admin" if self._is_admin() else "login"
             return self._reply(
                 "Yönetici panelini açıyorum." if target == "admin" else "Yönetici giriş ekranını açıyorum.",
                 "Yönetici panelini açıyorum." if target == "admin" else "Yönetici giriş ekranını açıyorum.",
