@@ -16,10 +16,11 @@ logger = logging.getLogger(__name__)
 class JarvisOverlay:
     """Her ekranda sağ alt köşede duran yüzen Jarvis butonu, arka plan sesli komut dinleyici ve sohbet paneli."""
 
-    def __init__(self, root, hotel):
+    def __init__(self, root, app):
         self.root = root
-        self.hotel = hotel
-        self.assistant = JarvisAssistant(hotel)
+        self.app = app
+        self.hotel = app.hotel
+        self.assistant = JarvisAssistant(self.hotel, app)
         self._language = i18n.get_lang()
         self.is_open = False
         self.is_listening = False
@@ -335,7 +336,7 @@ class JarvisOverlay:
 
     # ── Görünürlük & Katman Yönetimi ─────────────────────────────────────────
     def raise_overlay(self):
-        if self.hotel.current_page_name != "customer":
+        if self.app.current_page_name != "customer":
             self.hide_overlay()
             return
         self.bg_mic_fab.place(relx=1.0, rely=1.0, x=-170, y=-24, anchor="se")
@@ -360,7 +361,7 @@ class JarvisOverlay:
             self.open()
 
     def open(self):
-        if self.hotel.current_page_name != "customer":
+        if self.app.current_page_name != "customer":
             return
         self.is_open = True
         self.assistant.play_chime()
@@ -546,15 +547,19 @@ class JarvisOverlay:
             self._add_bubble(result, sender="jarvis")
 
     def _execute_action(self, action: dict):
+        if action.get("admin_login"):
+            # Jarvis checked the password; the login state belongs to the window
+            self.app.is_admin = True
+
         if action.get("refresh"):
-            self.hotel.refresh_current_page()
+            self.app.refresh_current_page()
             return
 
         map_act = action.get("map_action")
         if map_act:
-            if self.hotel.current_page_name != "customer":
-                self.hotel.show("customer")
-            page = self.hotel.page
+            if self.app.current_page_name != "customer":
+                self.app.show("customer")
+            page = self.app.page
             bid = map_act.get("branch_id")
             if bid and hasattr(page, "set_branch"):
                 page.set_branch(bid, focus_map=(map_act.get("type") in ("zoom", "open_gmaps", "directions")))
@@ -578,14 +583,14 @@ class JarvisOverlay:
             return
 
         if action.get("set_branch") and not action.get("start_booking"):
-            if self.hotel.current_page_name != "customer":
-                self.hotel.show("customer")
-            if hasattr(self.hotel.page, "set_branch"):
-                self.hotel.page.set_branch(action["set_branch"])
+            if self.app.current_page_name != "customer":
+                self.app.show("customer")
+            if hasattr(self.app.page, "set_branch"):
+                self.app.page.set_branch(action["set_branch"])
             return
 
         if action.get("navigate"):
-            self.hotel.show(action["navigate"])
+            self.app.show(action["navigate"])
             return
 
         if action.get("show_receipt"):
@@ -597,9 +602,9 @@ class JarvisOverlay:
 
         booking = action.get("start_booking")
         if booking:
-            if self.hotel.current_page_name != "customer":
-                self.hotel.show("customer")
-            page = self.hotel.page
+            if self.app.current_page_name != "customer":
+                self.app.show("customer")
+            page = self.app.page
             try:
                 if booking.get("branch_id") and hasattr(page, "set_branch"):
                     page.set_branch(booking["branch_id"])
