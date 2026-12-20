@@ -20,9 +20,11 @@ class App:
         self.page = None
         self.current_page_name = "customer"
         self.jarvis = None
+        # admin login of this window (the API checks the login on every request instead)
+        self.is_admin = False
 
     def show(self, name, **options):
-        if name == "admin" and not self.hotel.isAdmin:
+        if name == "admin" and not self.is_admin:
             name = "login"
         self.current_page_name = name
         old = self.page
