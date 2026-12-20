@@ -41,9 +41,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# one shared service object; the desktop window (root) is not needed here.
+# one shared service facade.
 # Storage reads the JSON files on every call, so the desktop app and the API see the same data.
-hotel = HotelSystem(root=None)
+hotel = HotelSystem()
 # map tiles for the mobile map, from the same disk cache as the desktop map (data/map_tiles)
 map_tiles = gmaps.GoogleMapsTileProvider()
 
