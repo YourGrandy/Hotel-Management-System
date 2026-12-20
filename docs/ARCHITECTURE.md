@@ -123,8 +123,9 @@ Must not:
 ### gui/app.py
 
 Navigation of the desktop window. `App` holds the window (`root`), the
-`HotelSystem` facade (`app.hotel`), the shown page, its name and the Jarvis
-overlay. `App.show(name)` switches pages (`PAGES`), `App.refresh_current_page()`
+`HotelSystem` facade (`app.hotel`), the shown page, its name, the Jarvis
+overlay and the admin login flag (`is_admin`). Jarvis only reads the flag; after a
+voice login it returns the action `admin_login`, and the overlay sets the flag. `App.show(name)` switches pages (`PAGES`), `App.refresh_current_page()`
 rebuilds the page after a language/currency change.
 
 Pages are created as `Page(root, app)`: they navigate with `self.app.show(...)`
@@ -157,8 +158,8 @@ Services must not depend on GUI components.
 
 `HotelSystem` is a Facade: the single entry point of the service layer for
 the FastAPI server, the desktop GUI and Jarvis. It contains no business rules;
-each method passes the call to the responsible service. It also keeps the
-desktop admin login flag (`isAdmin`). It must not import `gui/`.
+each method passes the call to the responsible service. It keeps no client
+state and must not import `gui/`.
 
 The services behind it (one responsibility each):
 
