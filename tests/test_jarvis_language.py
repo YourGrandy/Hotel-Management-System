@@ -12,7 +12,6 @@ class FakeHotel:
     def __init__(self):
         self.branch = FakeBranch()
         self.page = None
-        self.isAdmin = False
         self.room = SimpleNamespace(id=202, name="Double", price=100, capacity=2)
 
     def get_branch(self, _branch_id):
