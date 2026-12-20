@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 
 import customtkinter as ctk
 from gui import theme
-from gui.customer import CustomerPanel, DirectScrollableFrame
+from gui.customer import MAX_WHEEL_STEP, CustomerPanel, DirectScrollableFrame
 
 
 def scroll_event(delta, dy=None):
@@ -23,6 +23,8 @@ class FakeCanvas:
         self.next_callback_id = 0
         self.delays = []
         self.bbox_calls = 0
+        self.now = 1.0  # the clock time.monotonic is patched to
+        self.positions = []
 
     def bbox(self, _tag):
         self.bbox_calls += 1
@@ -36,6 +38,10 @@ class FakeCanvas:
 
     def yview_moveto(self, position):
         self.top = round(position * self.content_height) / self.content_height
+        self.positions.append(self.pixel_top())
+
+    def pixel_top(self):
+        return round(self.top * self.content_height)
 
     def after(self, delay, callback):
         self.next_callback_id += 1
@@ -47,10 +53,19 @@ class FakeCanvas:
     def after_cancel(self, callback_id):
         self.callbacks.pop(callback_id, None)
 
-    def run_until_idle(self):
-        while self.callbacks:
+    def run_frames(self, count, frame_seconds=0.016):
+        """Run scheduled callbacks, moving the clock as if each frame took frame_seconds."""
+        for _ in range(count):
+            if not self.callbacks:
+                return
+            self.now += frame_seconds
             callback_id = next(iter(self.callbacks))
             self.callbacks.pop(callback_id)()
+
+    def run_until_idle(self, max_frames=200):
+        self.run_frames(max_frames)
+        if self.callbacks:
+            raise AssertionError("the animation did not stop")
 
 
 class FakeSection:
@@ -69,66 +84,100 @@ class CustomerScrollTests(unittest.TestCase):
             _parent_canvas=self.canvas,
             _check_if_valid_scroll=lambda _widget: True,
         )
-        self.panel._scroll_target_y = None
-        self.panel._scroll_accumulator = 0.0
         self.panel._pending_scroll_delta = 0.0
-        self.panel._wheel_after_id = None
-        self.panel._scroll_after_id = None
+        self.panel._scroll_animation_id = None
+        self.panel._scroll_position = None
+        self.panel._scroll_target = None
+        self.panel._last_scroll_frame_at = 0.0
         self.panel._last_touchpad_scroll_at = None
         self.panel._scroll_spy_after_id = None
         self.panel._scroll_spy_fraction = 0.0
         self.panel._nav_links = {}
         self.panel._nav_sections = {}
         self.panel._active_nav_key = "home"
+        clock = patch("gui.customer.time.monotonic", side_effect=lambda: self.canvas.now)
+        clock.start()
+        self.addCleanup(clock.stop)
 
-    def test_mousewheel_accumulates_small_deltas_and_caps_large_ones(self):
-        with patch("gui.customer.time.monotonic", return_value=1.0):
-            for _ in range(10):
-                self.panel._on_page_mousewheel(scroll_event(-5))
-        self.assertIsNone(self.panel._scroll_target_y)
+    def test_wheel_events_only_collect_distance_for_one_animation(self):
+        for _ in range(10):
+            self.panel._on_page_mousewheel(scroll_event(-5))
+
+        self.assertEqual(self.canvas.top, 0.0)
         self.assertEqual(self.panel._pending_scroll_delta, -50)
-        self.assertEqual(self.canvas.delays, [12])
+        self.assertEqual(self.canvas.delays, [15])
         self.assertEqual(self.canvas.bbox_calls, 0)
         self.assertEqual(len(self.canvas.callbacks), 1)
 
+    def test_animation_eases_to_target(self):
+        self.panel._on_page_mousewheel(scroll_event(-120))
         self.canvas.run_until_idle()
-        self.assertIsNone(self.panel._scroll_target_y)
-        self.assertEqual(self.canvas.top * self.canvas.content_height, 50)
 
-        for _ in range(2):
-            self.panel._on_page_mousewheel(scroll_event(-0.5))
-            self.canvas.run_until_idle()
-        self.assertEqual(self.canvas.top * self.canvas.content_height, 51)
+        positions = self.canvas.positions
+        self.assertGreater(len(positions), 3)  # several frames, not one jump
+        self.assertLess(positions[0], 120)
+        self.assertEqual(positions, sorted(positions))
+        # every next step is not bigger than the previous one: the page slows down
+        steps = [b - a for a, b in zip([0] + positions, positions)]
+        self.assertTrue(all(b <= a + 1 for a, b in zip(steps, steps[1:])))
+        self.assertEqual(self.canvas.pixel_top(), 120)
+        self.assertIsNone(self.panel._scroll_animation_id)
 
-        self.panel._scroll_target_y = None
-        self.canvas.top = 0.0
+    def test_wheel_during_animation_extends_target(self):
+        self.panel._on_page_mousewheel(scroll_event(-120))
+        self.canvas.run_frames(2)
+        self.panel._on_page_mousewheel(scroll_event(-120))
+        self.assertEqual(len(self.canvas.callbacks), 1)
+        self.canvas.run_until_idle()
+        self.assertEqual(self.canvas.pixel_top(), 240)
+
+    def test_large_delta_is_capped_and_target_stays_inside_page(self):
         self.panel._on_page_mousewheel(scroll_event(-600))
-        self.assertEqual(self.panel._pending_scroll_delta, -180)
+        self.assertEqual(self.panel._pending_scroll_delta, -MAX_WHEEL_STEP)
         self.canvas.run_until_idle()
-        self.assertEqual(self.canvas.top * self.canvas.content_height, 180)
+        self.assertEqual(self.canvas.pixel_top(), MAX_WHEEL_STEP)
+
+        self.canvas.top = 1450 / self.canvas.content_height
+        self.panel._on_page_mousewheel(scroll_event(-120))
+        self.canvas.run_until_idle()
+        self.assertEqual(self.canvas.pixel_top(), 1500)  # content 2000 - viewport 500
+
+    def test_animation_follows_page_moved_by_scrollbar(self):
+        self.panel._on_page_mousewheel(scroll_event(-120))
+        self.canvas.run_frames(2)
+        self.canvas.top = 900 / self.canvas.content_height
+        self.canvas.run_until_idle()
+        self.assertEqual(self.canvas.pixel_top(), 900)
+
+    def test_scroll_to_stops_animation(self):
+        self.panel._on_page_mousewheel(scroll_event(-120))
+        self.panel.page.update_idletasks = Mock()
+        self.panel.page.winfo_height = lambda: self.canvas.content_height
+        self.panel.scroll_to(FakeSection(400))
+        self.assertFalse(self.canvas.callbacks)
+        self.assertEqual(self.canvas.pixel_top(), 400)
 
     def test_touchpad_dy_is_used_and_mousewheel_echo_is_ignored(self):
-        with patch("gui.customer.time.monotonic", side_effect=(1.0, 1.02)):
-            self.panel._on_page_mousewheel(
-                scroll_event(delta=65528, dy=-8), touchpad=True
-            )
-            result = self.panel._on_page_mousewheel(scroll_event(-600))
+        self.panel._on_page_mousewheel(
+            scroll_event(delta=65528, dy=-8), touchpad=True
+        )
+        self.canvas.now += 0.02
+        result = self.panel._on_page_mousewheel(scroll_event(-600))
 
         self.assertEqual(self.panel._pending_scroll_delta, -8)
         self.assertEqual(result, "break")
         self.assertEqual(len(self.canvas.callbacks), 1)
         self.canvas.run_until_idle()
-        self.assertEqual(self.canvas.top * self.canvas.content_height, 8)
+        self.assertEqual(self.canvas.pixel_top(), 8)
 
     def test_unsigned_touchpad_delta_is_converted_to_signed_16_bit(self):
-        with patch("gui.customer.time.monotonic", return_value=1.0):
-            self.panel._on_page_mousewheel(
-                scroll_event(delta=65533), touchpad=True
-            )
+        self.panel._on_page_mousewheel(
+            scroll_event(delta=65533), touchpad=True
+        )
 
         self.assertEqual(self.panel._pending_scroll_delta, -3)
         self.canvas.run_until_idle()
-        self.assertEqual(self.canvas.top * self.canvas.content_height, 3)
+        self.assertEqual(self.canvas.pixel_top(), 3)
 
     def test_customtkinter_wheel_binding_is_suppressed_on_windows(self):
         frame = object.__new__(DirectScrollableFrame)
@@ -142,7 +191,7 @@ class CustomerScrollTests(unittest.TestCase):
     def test_events_outside_page_are_not_consumed(self):
         self.panel.page._check_if_valid_scroll = lambda _widget: False
         self.assertIsNone(self.panel._on_page_mousewheel(scroll_event(-5)))
-        self.assertIsNone(self.panel._scroll_target_y)
+        self.assertFalse(self.canvas.callbacks)
         self.assertEqual(self.panel._pending_scroll_delta, 0)
 
     def test_scroll_spy_coalesces_canvas_updates_and_sets_active_link(self):
