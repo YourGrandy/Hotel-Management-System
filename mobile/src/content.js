@@ -1,7 +1,7 @@
-// Static content and formatting helpers of the customer page.
-// Hotels, rooms and reservations come from the API (store.js); photos are read from the
-// desktop app's asset folders, so nothing is duplicated.
-import worldMap from '../../img/world-map.png'
+// Static content and date helpers of the customer page.
+// Hotels, rooms and reservations come from the API (store.js), texts from services/i18n.py (i18n.js);
+// photos are read from the desktop app's asset folders, so nothing is duplicated.
+import { plural, shortMonth } from './i18n.js'
 
 // eager glob: Vite turns every photo into a URL at build time
 const branchPhotos = import.meta.glob('../../assets/branches/*/*.jpg', { eager: true, import: 'default' })
@@ -10,6 +10,7 @@ const sharedRoomPhotos = import.meta.glob('../../assets/rooms/*.jpg', { eager: t
 // same default as models/entities.py
 export const DEFAULT_BRANCH_ID = 'russia'
 
+// TESTIMONIALS of gui/customer.py; the quotes are translated by services/i18n.py
 export const TESTIMONIALS = [
   {
     name: 'Anna K.',
@@ -28,44 +29,18 @@ export const TESTIMONIALS = [
   }
 ]
 
+// navigation of the desktop page (without its Admin button); key = text key of services/i18n.py
 export const NAV_LINKS = [
-  { text: 'Home', target: '#top' },
-  { text: 'Rooms', target: '#rooms' },
-  { text: 'Destinations', target: '#destinations' },
-  { text: 'My Reservation', target: '#reservation' },
-  { text: 'Contact', target: '#contact' }
+  { id: 'top', key: 'nav_home' },
+  { id: 'rooms', key: 'nav_rooms' },
+  { id: 'destinations', key: 'nav_destinations' },
+  { id: 'reviews', key: 'nav_reviews' },
+  { id: 'reservation', key: 'nav_my_res' }
 ]
-
-export const mapImage = worldMap
-
-export function plural(count, word) {
-  return count === 1 ? `${count} ${word}` : `${count} ${word}s`
-}
-
-// Branch.format_price: prices are stored in USD and shown in the hotel's currency
-export function formatPrice(usdAmount, hotel) {
-  const value = usdAmount * hotel.rate
-  const number = value.toLocaleString('en-US', {
-    minimumFractionDigits: hotel.decimals,
-    maximumFractionDigits: hotel.decimals
-  })
-  return `${hotel.symbol}${number}`
-}
 
 // photo of a hotel ('hero') or of a room type ('single', 'suite', ...), as CustomerPanel._branch_photo_path
 export function photo(name, branchId) {
   return branchPhotos[`../../assets/branches/${branchId}/${name}.jpg`] ?? sharedRoomPhotos[`../../assets/rooms/${name}.jpg`]
-}
-
-// the map image is an equirectangular projection cut to these latitudes (customer.py)
-const MAP_LAT_TOP = 84
-const MAP_LAT_BOTTOM = -58
-
-export function mapPosition(hotel) {
-  return {
-    left: `${((hotel.longitude + 180) / 360) * 100}%`,
-    top: `${((MAP_LAT_TOP - hotel.latitude) / (MAP_LAT_TOP - MAP_LAT_BOTTOM)) * 100}%`
-  }
 }
 
 // ---------- dates: the API uses 'YYYY-MM-DD' strings ----------
@@ -96,10 +71,12 @@ export function nightsBetween(checkIn, checkOut) {
   return Math.max(1, Math.round((fromIso(checkOut) - fromIso(checkIn)) / 86400000))
 }
 
-const shortDate = (iso, withYear) =>
-  fromIso(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', ...(withYear && { year: 'numeric' }) })
+const shortDate = (iso) => {
+  const date = fromIso(iso)
+  return `${String(date.getDate()).padStart(2, '0')} ${shortMonth(date.getMonth() + 1)}`
+}
 
 // CustomerPanel._dates_text: "18 Dec – 19 Dec 2026  ·  1 night"
 export function datesText(checkIn, checkOut) {
-  return `${shortDate(checkIn)} – ${shortDate(checkOut, true)}  ·  ${plural(nightsBetween(checkIn, checkOut), 'night')}`
+  return `${shortDate(checkIn)} – ${shortDate(checkOut)} ${checkOut.slice(0, 4)}  ·  ${plural(nightsBetween(checkIn, checkOut), 'night')}`
 }
