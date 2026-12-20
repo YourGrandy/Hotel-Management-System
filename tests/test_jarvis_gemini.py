@@ -80,6 +80,7 @@ class GeminiTests(unittest.TestCase):
         i18n.set_currency("BRANCH")
         self.assistant = object.__new__(JarvisAssistant)
         self.assistant.hotel = FakeHotel()
+        self.assistant.app = None
         self.assistant.context = {}
         self.assistant.last_speech = ""
         self.assistant._gemini_history = []
@@ -590,7 +591,7 @@ class GeminiTests(unittest.TestCase):
 class JarvisOverlayVisibilityTests(unittest.TestCase):
     def setUp(self):
         self.overlay = object.__new__(JarvisOverlay)
-        self.overlay.hotel = SimpleNamespace(current_page_name="admin")
+        self.overlay.app = SimpleNamespace(current_page_name="admin")
         self.overlay.bg_mic_fab = Mock()
         self.overlay.fab = Mock()
         self.overlay.panel = Mock()
@@ -606,7 +607,7 @@ class JarvisOverlayVisibilityTests(unittest.TestCase):
         self.overlay.fab.lift.assert_not_called()
 
     def test_raise_overlay_restores_controls_on_customer_page(self):
-        self.overlay.hotel.current_page_name = "customer"
+        self.overlay.app.current_page_name = "customer"
 
         self.overlay.raise_overlay()
 

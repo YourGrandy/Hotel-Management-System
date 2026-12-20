@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from services import i18n
 from services.jarvis import JarvisAssistant
-from services.hotel_system import PAGES
+from gui.app import PAGES
 
 
 class FakeHotel:
@@ -48,6 +48,7 @@ class JarvisLanguageTests(unittest.TestCase):
         i18n.set_lang("en")
         self.assistant = object.__new__(JarvisAssistant)
         self.assistant.hotel = FakeHotel()
+        self.assistant.app = None
         self.assistant.voice_enabled = True
         self.assistant.context = {
             "last_room_type": None,

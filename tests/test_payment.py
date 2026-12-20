@@ -74,10 +74,9 @@ class PaymentValidationTests(unittest.TestCase):
 
 class ReservationPaymentTests(unittest.TestCase):
     def _hotel_with_available_room(self):
-        hotel = HotelSystem.__new__(HotelSystem)
-        hotel.storage = Mock()
+        hotel = HotelSystem(storage=Mock())
+        # no saved reservations, so every room is free
         hotel.storage.load_reservations.return_value = []
-        hotel.is_room_available = Mock(return_value=True)
         return hotel
 
     def test_create_reservation_persists_only_payment_metadata(self):

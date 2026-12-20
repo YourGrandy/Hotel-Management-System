@@ -68,8 +68,7 @@ class ReservationCompletionTests(unittest.TestCase):
             today - datetime.timedelta(days=1),
             reservation_id="LH-CANCELLED",
         )
-        hotel = HotelSystem.__new__(HotelSystem)
-        hotel.storage = Mock()
+        hotel = HotelSystem(storage=Mock())
         hotel.storage.load_reservations.return_value = [expired, cancelled]
 
         reservations = hotel.load_reservations()
@@ -83,8 +82,7 @@ class ReservationCompletionTests(unittest.TestCase):
         today = datetime.date.today()
         check_in = today + datetime.timedelta(days=2)
         check_out = today + datetime.timedelta(days=5)
-        hotel = HotelSystem.__new__(HotelSystem)
-        hotel.storage = Mock()
+        hotel = HotelSystem(storage=Mock())
 
         for status in ("completed", "cancelled"):
             with self.subTest(status=status):
@@ -117,8 +115,7 @@ class ReservationCompletionTests(unittest.TestCase):
             today + datetime.timedelta(days=1),
             today + datetime.timedelta(days=3),
         )
-        hotel = HotelSystem.__new__(HotelSystem)
-        hotel.storage = Mock()
+        hotel = HotelSystem(storage=Mock())
         hotel.storage.load_reservations.return_value = [record]
 
         hotel.cancel_reservation("LH-STATUS")
@@ -137,10 +134,10 @@ class ReservationCompletionTests(unittest.TestCase):
             Reservation.from_dict(reservation_record("checked_out", check_in, check_out, "LH-OUT")),
             Reservation.from_dict(reservation_record("cancelled", check_in, check_out, "LH-CANCEL")),
         ]
-        hotel = HotelSystem.__new__(HotelSystem)
-        hotel.load_reservations = Mock(return_value=reservations)
-        hotel.average_rating = Mock(return_value=(4.5, 0))
-        hotel.load_support_tickets = Mock(return_value=[])
+        hotel = HotelSystem(storage=Mock())
+        hotel.reservations.load_reservations = Mock(return_value=reservations)
+        hotel.reviews.average_rating = Mock(return_value=(4.5, 0))
+        hotel.support.load_support_tickets = Mock(return_value=[])
 
         stats = hotel.statistics()
 
