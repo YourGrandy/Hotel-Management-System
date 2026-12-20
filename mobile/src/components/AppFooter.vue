@@ -1,37 +1,43 @@
-<!-- Footer: about, links, contact of the chosen hotel, copyright line -->
+<!-- Footer (CustomerPanel.create_footer): about, Explore links, contact of the chosen hotel, copyright line -->
 <script setup>
-import { NAV_LINKS } from '../content.js'
+import { t, tf, translate } from '../i18n.js'
 import { branch } from '../store.js'
 
-const exploreLinks = NAV_LINKS.filter((link) => link.text !== 'Contact')
+// the Explore column of the desktop footer
+const exploreLinks = [
+  { id: 'top', text: 'Home' },
+  { id: 'rooms', text: 'Rooms' },
+  { id: 'destinations', text: 'Destinations' },
+  { id: 'reservation', text: 'My Reservation' }
+]
 const year = new Date().getFullYear()
 </script>
 
 <template>
-  <footer id="contact" class="footer">
+  <footer class="footer">
     <div class="inner">
       <div class="about">
         <div class="logo">LoftHouse</div>
         <p class="muted">
-          Boutique hotels in Saint Petersburg, Berlin, Sarajevo and Okinawa. Search free rooms by dates
-          and guests, book in a minute and manage your reservation online.
+          {{ translate('Boutique hotels in Saint Petersburg, Berlin, Sarajevo, Okinawa and Istanbul (Marmara Külliyesi). ' +
+            'Search free rooms by dates and guests, book in a minute and manage your reservation online.') }}
         </p>
       </div>
 
       <div class="columns">
         <div>
-          <h4 class="column-title">Explore</h4>
-          <a v-for="link in exploreLinks" :key="link.text" :href="link.target" class="link">{{ link.text }}</a>
+          <h4 class="column-title">{{ t('explore') }}</h4>
+          <a v-for="link in exploreLinks" :key="link.id" :href="`#${link.id}`" class="link">{{ translate(link.text) }}</a>
         </div>
         <div>
-          <h4 class="column-title">Contact</h4>
-          <p class="muted contact">⌖&nbsp; {{ branch.address }}</p>
-          <p class="muted contact">☎&nbsp; {{ branch.phone }}</p>
+          <h4 class="column-title">{{ translate('Contact') }}</h4>
+          <p class="muted contact">{{ branch.address }}</p>
+          <p class="muted contact">{{ branch.phone }}</p>
         </div>
       </div>
     </div>
 
-    <div class="bar">© {{ year }} Jusuf Inc. All rights reserved.</div>
+    <div class="bar">{{ tf('copyright', { year }) }}</div>
   </footer>
 </template>
 

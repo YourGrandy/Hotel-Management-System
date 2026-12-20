@@ -1,13 +1,16 @@
-<!-- My Reservation: lookup by exact code, email or phone; result cards with Edit / Cancel
+<!-- My Reservation: lookup by exact code, email or phone; result cards with PDF / QR, Edit and Cancel
      (CustomerPanel.create_manage_section / _search_reservations / _cancel_reservation) -->
 <script setup>
 import { ref } from 'vue'
 import SectionHeader from './SectionHeader.vue'
 import ReservationCard from './ReservationCard.vue'
 import EditReservationDialog from './EditReservationDialog.vue'
+import ReceiptDialog from './ReceiptDialog.vue'
+import { t, tf, translate } from '../i18n.js'
 import { cancelReservation, findReservations, state } from '../store.js'
 
 const editing = ref(null)
+const receipt = ref(null)
 const searching = ref(false)
 
 async function onFind() {
@@ -18,7 +21,7 @@ async function onFind() {
 
 async function onCancel(reservation) {
   // a native confirm dialog, like messagebox.askyesno on the desktop
-  if (!window.confirm(`Are you sure you want to cancel reservation ${reservation.reservation_id}?`)) return
+  if (!window.confirm(tf('reservation_cancel_confirmation', { reservation_id: reservation.reservation_id }))) return
   try {
     await cancelReservation(reservation.reservation_id)
   } catch (error) {
@@ -31,9 +34,9 @@ async function onCancel(reservation) {
   <section id="reservation" class="section">
     <div class="panel">
       <SectionHeader
-        caption="MY RESERVATION"
-        title="Find, Change or Cancel Your Booking"
-        subtitle="Enter your exact Reservation Code, Email, or Phone to view, edit, or cancel your booking."
+        :caption="t('my_reservation_title')"
+        :title="t('find_change_cancel')"
+        :subtitle="t('reservation_lookup_help')"
       />
 
       <form class="search-row" @submit.prevent="onFind">
@@ -41,13 +44,11 @@ async function onCancel(reservation) {
           v-model="state.lookupQuery"
           class="lookup"
           type="text"
-          placeholder="e.g. LH-7B3200 or john@example.com"
+          :placeholder="translate('e.g. LH-7B3200 or john@example.com')"
           autocapitalize="off"
           autocomplete="off"
         />
-        <button class="btn btn-gold find" type="submit" :disabled="searching">
-          {{ searching ? 'Searching…' : 'Find Reservation' }}
-        </button>
+        <button class="btn btn-gold find" type="submit" :disabled="searching">{{ translate('Find Reservation') }}</button>
       </form>
       <p v-if="state.lookupError" class="error centered" role="alert">{{ state.lookupError }}</p>
     </div>
@@ -57,13 +58,15 @@ async function onCancel(reservation) {
         v-for="reservation in state.lookupResults"
         :key="reservation.reservation_id"
         :reservation="reservation"
+        @receipt="receipt = reservation"
         @edit="editing = reservation"
         @cancel="onCancel(reservation)"
       />
-      <p v-if="!state.lookupResults.length" class="empty">No reservations found matching your details.</p>
+      <p v-if="!state.lookupResults.length" class="empty">{{ t('no_reservations_found') }}</p>
     </div>
 
     <EditReservationDialog v-if="editing" :reservation="editing" @close="editing = null" />
+    <ReceiptDialog v-if="receipt" :reservation="receipt" @close="receipt = null" />
   </section>
 </template>
 

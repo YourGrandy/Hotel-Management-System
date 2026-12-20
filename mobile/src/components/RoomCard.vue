@@ -1,43 +1,44 @@
-<!-- CustomerPanel._create_room_card: photo, name, price per night, capacity, description, total + Reserve -->
+<!-- CustomerPanel._create_room_card: photo, name, average price per night with the pricing tags
+     (weekend / season rules of services/pricing.py), capacity and free rooms, description, total + Reserve -->
 <script setup>
 import { computed } from 'vue'
-import { formatPrice, photo, plural } from '../content.js'
+import { photo } from '../content.js'
+import { formatPrice, plural, t, tf, translate } from '../i18n.js'
 
 const props = defineProps({
   room: { type: Object, required: true }, // room from the API (the first free room of its type)
   free: { type: Number, required: true }, // free rooms of this type for the searched dates
-  hotel: { type: Object, required: true },
-  nights: { type: Number, required: true }
+  quote: { type: Object, required: true }, // HotelSystem.calculate_stay_price(): nights, total, avg_nightly, tags_text
+  hotel: { type: Object, required: true }
 })
 defineEmits(['reserve'])
 
 const roomPhoto = computed(() => photo(props.room.name.toLowerCase(), props.hotel.id))
+const availability = computed(() => (props.free > 0 ? tf('remaining_rooms', { count: props.free }) : t('fully_booked')))
 </script>
 
 <template>
   <article class="card" :class="{ 'is-sold-out': free === 0 }">
-    <img v-if="roomPhoto" class="photo" :src="roomPhoto" :alt="`${room.name} room`" loading="lazy" />
+    <img v-if="roomPhoto" class="photo" :src="roomPhoto" :alt="translate(room.name)" loading="lazy" />
     <div v-else class="photo" />
 
     <div class="content">
-      <h3 class="name">{{ room.name }}</h3>
+      <h3 class="name">{{ translate(room.name) }}</h3>
       <div class="price-row">
-        <span class="price">{{ formatPrice(room.price, hotel) }}</span>
-        <span class="per-night">/ night</span>
+        <span class="price">{{ formatPrice(quote.avg_nightly) }}</span>
+        <span class="per-night">{{ t('per_night') }}</span>
       </div>
-      <div class="meta">
-        Up to {{ plural(room.capacity, 'guest') }} &nbsp;·&nbsp;
-        {{ free > 0 ? `${free} left` : 'fully booked' }}
-      </div>
-      <p class="description">{{ room.description }}</p>
+      <div v-if="quote.tags.length" class="tags">{{ quote.tags_text }}</div>
+      <div class="meta">{{ tf('guest_capacity_availability', { capacity: room.capacity, availability }) }}</div>
+      <p class="description">{{ translate(room.description) }}</p>
 
       <div class="bottom-row">
         <div>
-          <div class="total-caption">Total, {{ plural(nights, 'night') }}</div>
-          <div class="price total">{{ formatPrice(room.price * nights, hotel) }}</div>
+          <div class="total-caption">{{ tf('total_nights', { nights: plural(quote.nights, 'night') }) }}</div>
+          <div class="price total">{{ formatPrice(quote.total) }}</div>
         </div>
-        <button v-if="free > 0" class="btn btn-gold" type="button" @click="$emit('reserve')">Reserve</button>
-        <button v-else class="btn btn-sold-out" type="button" disabled>Sold Out</button>
+        <button v-if="free > 0" class="btn btn-gold" type="button" @click="$emit('reserve')">{{ t('reserve') }}</button>
+        <button v-else class="btn btn-sold-out" type="button" disabled>{{ t('sold_out') }}</button>
       </div>
     </div>
   </article>
@@ -87,15 +88,23 @@ const roomPhoto = computed(() => photo(props.room.name.toLowerCase(), props.hote
 }
 
 .per-night {
-  margin-left: 4px;
   font-size: var(--text-small);
   color: var(--muted);
+}
+
+/* "Weekend +15% · High Season +20%", small gold bold text as on the desktop card */
+.tags {
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: bold;
+  color: var(--gold);
 }
 
 .meta {
   margin-top: 6px;
   font-size: var(--text-small);
   color: var(--muted);
+  white-space: pre-wrap;
 }
 
 .description {

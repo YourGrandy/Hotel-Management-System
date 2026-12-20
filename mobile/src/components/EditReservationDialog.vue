@@ -2,8 +2,10 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import AppDialog from './AppDialog.vue'
-import { addDays, formatPrice, todayIso } from '../content.js'
-import { branchById, changeReservation } from '../store.js'
+import { addDays, todayIso } from '../content.js'
+import { formatPrice, t, tf, translate } from '../i18n.js'
+import { branchById, changeReservation, state } from '../store.js'
+import { internationalPhone, updateNumber } from '../numberInput.js'
 
 const props = defineProps({
   reservation: { type: Object, required: true }
@@ -15,11 +17,12 @@ const today = todayIso()
 
 // a stay that already started can only be moved to today or later (same rule as the desktop dialog)
 const checkIn = props.reservation.check_in < today ? today : props.reservation.check_in
+const formatPhone = (value) => internationalPhone(value, state.phoneCountries)
 const form = reactive({
   checkIn,
   checkOut: props.reservation.check_out > checkIn ? props.reservation.check_out : addDays(checkIn, 1),
   email: props.reservation.guest.email,
-  phone: props.reservation.guest.phone
+  phone: formatPhone(props.reservation.guest.phone)
 })
 const minCheckOut = computed(() => addDays(form.checkIn, 1))
 
@@ -54,23 +57,28 @@ async function save() {
 </script>
 
 <template>
-  <AppDialog :title="updated ? 'Reservation Updated' : `Edit Reservation ${reservation.reservation_id}`" @close="emit('close')">
+  <AppDialog
+    :title="updated ? t('reservation_updated') : tf('reservation_edit_title', { reservation_id: reservation.reservation_id })"
+    @close="emit('close')"
+  >
     <div class="dialog-summary">
       <div class="code">{{ reservation.reservation_id }} — LoftHouse {{ hotel.city }}</div>
       <p>
-        Room #{{ reservation.room_id }} ({{ reservation.room_name }}) &nbsp;•&nbsp;
-        Rate: {{ formatPrice(reservation.price_per_night, hotel) }} / night
+        {{ t('room_label') }} #{{ reservation.room_id }} ({{ translate(reservation.room_name) }}) &nbsp;•&nbsp;
+        {{ t('rate_label', 'Rate') }}: {{ formatPrice(reservation.price_per_night) }}{{ t('per_night') }}
       </p>
-      <p class="muted">Guest: {{ reservation.guest.full_name }}</p>
+      <p class="muted">{{ t('guest_label') }}: {{ reservation.guest.full_name }}</p>
     </div>
 
     <template v-if="updated">
       <p class="done">
-        Reservation {{ updated.reservation_id }} has been updated.<br />
-        New Total: <span class="price">{{ formatPrice(updated.total_price, hotel) }}</span>
+        {{ tf('reservation_updated_message', {
+          reservation_id: updated.reservation_id,
+          price: formatPrice(updated.total_price)
+        }) }}
       </p>
       <div class="dialog-actions">
-        <button class="btn btn-gold" type="button" @click="emit('close')">Done</button>
+        <button class="btn btn-gold" type="button" @click="emit('close')">{{ t('close') }}</button>
       </div>
     </template>
 
@@ -78,28 +86,31 @@ async function save() {
     <form v-else novalidate @submit.prevent="save">
       <div class="dates">
         <div>
-          <label class="dialog-caption" for="edit-check-in">NEW CHECK-IN *</label>
+          <label class="dialog-caption" for="edit-check-in">{{ translate('NEW CHECK-IN *') }}</label>
           <input id="edit-check-in" v-model="form.checkIn" class="text-input" type="date" :min="today"
                  @change="onCheckInChange" @click="openPicker" />
         </div>
         <div>
-          <label class="dialog-caption" for="edit-check-out">NEW CHECK-OUT *</label>
+          <label class="dialog-caption" for="edit-check-out">{{ translate('NEW CHECK-OUT *') }}</label>
           <input id="edit-check-out" v-model="form.checkOut" class="text-input" type="date" :min="minCheckOut"
                  @click="openPicker" />
         </div>
       </div>
 
-      <label class="dialog-caption" for="edit-email">EMAIL ADDRESS *</label>
-      <input id="edit-email" v-model="form.email" class="text-input" type="email" placeholder="e.g. john@example.com" />
+      <label class="dialog-caption" for="edit-email">{{ translate('EMAIL ADDRESS *') }}</label>
+      <input id="edit-email" v-model="form.email" class="text-input" type="email"
+             :placeholder="translate('e.g. john@example.com')" />
 
-      <label class="dialog-caption" for="edit-phone">PHONE NUMBER *</label>
-      <input id="edit-phone" v-model="form.phone" class="text-input" type="tel" placeholder="e.g. +387 61 123 456" />
+      <label class="dialog-caption" for="edit-phone">{{ translate('PHONE NUMBER *') }}</label>
+      <input id="edit-phone" :value="form.phone" class="text-input" type="tel"
+             @input="form.phone = updateNumber($event, form.phone, formatPhone)"
+             :placeholder="translate('e.g. +387 61 123 456')" />
 
       <p v-if="error" class="error" role="alert">{{ error }}</p>
 
       <div class="dialog-actions">
-        <button class="btn btn-ghost" type="button" @click="emit('close')">Cancel</button>
-        <button class="btn btn-gold" type="submit" :disabled="saving">{{ saving ? 'Saving…' : 'Save Changes' }}</button>
+        <button class="btn btn-ghost" type="button" @click="emit('close')">{{ translate('Cancel') }}</button>
+        <button class="btn btn-gold" type="submit" :disabled="saving">{{ translate('Save Changes') }}</button>
       </div>
     </form>
   </AppDialog>
@@ -122,10 +133,12 @@ async function save() {
   gap: 12px;
 }
 
+/* the message keeps its line break ("...has been updated.\nNew Total: ...") */
 .done {
   margin: 20px 0 0;
   font-size: var(--text-lead);
   line-height: 1.6;
   text-align: center;
+  white-space: pre-line;
 }
 </style>

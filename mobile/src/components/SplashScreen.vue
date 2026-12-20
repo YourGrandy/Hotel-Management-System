@@ -6,6 +6,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { AnimatePresence, MotionConfig, motion } from 'motion-v'
 import { LETTERS, MONOGRAM_H_SHIFT, MONOGRAM_WIDTH, WORDMARK_VIEWBOX } from '../logo.js'
+import { startupText } from '../i18n.js'
 
 const props = defineProps({
   ready: { type: Boolean, default: false }, // first data loaded
@@ -105,7 +106,7 @@ const visible = computed(() => !(props.ready && introDone.value))
         <div v-if="introDone" class="status">
           <template v-if="error">
             <p class="error">{{ error }}</p>
-            <button class="btn btn-gold" type="button" @click="$emit('retry')">Try Again</button>
+            <button class="btn btn-gold" type="button" @click="$emit('retry')">{{ startupText('retry') }}</button>
           </template>
           <motion.p
             v-else
@@ -113,7 +114,7 @@ const visible = computed(() => !(props.ready && introDone.value))
             :animate="{ opacity: [0.35, 1, 0.35] }"
             :transition="{ duration: 1.6, repeat: Infinity }"
           >
-            Loading hotels…
+            {{ startupText('loading') }}
           </motion.p>
         </div>
       </motion.div>
