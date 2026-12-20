@@ -26,17 +26,17 @@ class JarvisOverlay:
         self._greeted = False
         self._fab_reset_job = None
 
-        # 1. Arka plan sesli komut düğmesi (🎙) + yüzen Jarvis chatbot düğmesi
+        # 1. Arka plan sesli komut düğmesi + yüzen Jarvis chatbot düğmesi
         self.bg_mic_fab = ctk.CTkButton(
             master=root,
-            text="🎙",
+            text=i18n.t("jarvis_mic"),
             width=46,
             height=46,
-            corner_radius=23,
+            corner_radius=0,
             fg_color=theme.PANEL,
             hover_color=theme.FIELD,
             text_color=theme.GOLD,
-            font=theme.body(17),
+            font=theme.body(12, "bold"),
             border_width=2,
             border_color=theme.GOLD,
             command=self._toggle_bg_listen,
@@ -45,10 +45,10 @@ class JarvisOverlay:
 
         self.fab = ctk.CTkButton(
             master=root,
-            text="✦  JARVIS",
+            text="JARVIS",
             width=136,
             height=46,
-            corner_radius=23,
+            corner_radius=0,
             fg_color=theme.GOLD,
             hover_color=theme.GOLD_HOVER,
             text_color=theme.BG,
@@ -64,7 +64,7 @@ class JarvisOverlay:
             master=root,
             width=400,
             height=540,
-            corner_radius=18,
+            corner_radius=0,
             fg_color=theme.BG,
             border_width=1.5,
             border_color=theme.GOLD,
@@ -80,7 +80,7 @@ class JarvisOverlay:
         self.root.after(450, self._start_bg_voice)
 
     def _build_panel(self):
-        header = ctk.CTkFrame(self.panel, fg_color=theme.PANEL, corner_radius=14, height=54)
+        header = ctk.CTkFrame(self.panel, fg_color=theme.PANEL, corner_radius=0, height=54)
         header.pack(fill="x", padx=10, pady=(10, 6))
         header.pack_propagate(False)
 
@@ -89,7 +89,7 @@ class JarvisOverlay:
 
         ctk.CTkLabel(
             title_box,
-            text="✦  JARVIS",
+            text="JARVIS",
             font=theme.heading(16),
             text_color=theme.GOLD,
         ).pack(anchor="w")
@@ -104,10 +104,10 @@ class JarvisOverlay:
 
         ctk.CTkButton(
             header,
-            text="✕",
+            text="×",
             width=30,
             height=30,
-            corner_radius=15,
+            corner_radius=0,
             fg_color="transparent",
             hover_color=theme.FIELD,
             text_color=theme.WHITE,
@@ -117,27 +117,27 @@ class JarvisOverlay:
 
         ctk.CTkButton(
             header,
-            text="🗑",
-            width=30,
+            text=i18n.t("jarvis_clear"),
+            width=56,
             height=30,
-            corner_radius=15,
+            corner_radius=0,
             fg_color="transparent",
             hover_color=theme.FIELD,
             text_color=theme.MUTED,
-            font=theme.body(13),
+            font=theme.body(12),
             command=self._clear_chat,
         ).pack(side="right", padx=2)
 
         self.voice_btn = ctk.CTkButton(
             header,
-            text="🔊",
-            width=32,
+            text=i18n.t("jarvis_mute" if self.assistant.voice_enabled else "jarvis_unmute"),
+            width=60,
             height=30,
-            corner_radius=15,
-            fg_color=theme.FIELD,
+            corner_radius=0,
+            fg_color=theme.FIELD if self.assistant.voice_enabled else theme.PANEL,
             hover_color=theme.GOLD_HOVER,
             text_color=theme.WHITE,
-            font=theme.body(13),
+            font=theme.body(12),
             command=self._toggle_voice,
         )
         self.voice_btn.pack(side="right", padx=2)
@@ -180,7 +180,7 @@ class JarvisOverlay:
                     text=btn_lbl,
                     width=105,
                     height=26,
-                    corner_radius=13,
+                    corner_radius=0,
                     fg_color=theme.PANEL,
                     hover_color=theme.FIELD,
                     border_width=1,
@@ -193,7 +193,7 @@ class JarvisOverlay:
         self.chat_scroll = ctk.CTkScrollableFrame(
             self.panel,
             fg_color=theme.PANEL,
-            corner_radius=12,
+            corner_radius=0,
         )
         self.chat_scroll.pack(fill="both", expand=True, padx=10, pady=(0, 8))
 
@@ -204,7 +204,7 @@ class JarvisOverlay:
             input_bar,
             placeholder_text=i18n.t("jarvis_entry_hint"),
             height=40,
-            corner_radius=12,
+            corner_radius=0,
             fg_color=theme.FIELD,
             border_color=theme.GOLD,
             border_width=1,
@@ -216,16 +216,16 @@ class JarvisOverlay:
 
         self.mic_btn = ctk.CTkButton(
             input_bar,
-            text="🎤",
-            width=42,
+            text=i18n.t("jarvis_talk"),
+            width=58,
             height=40,
-            corner_radius=12,
+            corner_radius=0,
             fg_color=theme.PANEL,
             hover_color=theme.FIELD,
             border_width=1,
             border_color=theme.GOLD,
             text_color=theme.GOLD,
-            font=theme.body(16),
+            font=theme.body(12, "bold"),
         )
         self.mic_btn.pack(side="left", padx=(0, 6))
         for w in (self.mic_btn, getattr(self.mic_btn, "_canvas", None), getattr(self.mic_btn, "_text_label", None)):
@@ -238,7 +238,7 @@ class JarvisOverlay:
             text=i18n.t("jarvis_send"),
             width=72,
             height=40,
-            corner_radius=12,
+            corner_radius=0,
             fg_color=theme.GOLD,
             hover_color=theme.GOLD_HOVER,
             text_color=theme.BG,
@@ -261,7 +261,7 @@ class JarvisOverlay:
     def _on_bg_ready(self):
         if not self.assistant.bg_listen_enabled:
             return
-        self.bg_mic_fab.configure(text="🎙", fg_color=theme.PANEL, border_color=theme.GOLD, text_color=theme.GOLD)
+        self.bg_mic_fab.configure(text=i18n.t("jarvis_mic"), fg_color=theme.PANEL, border_color=theme.GOLD, text_color=theme.GOLD)
         self._set_status(i18n.t("jarvis_ready_background"), theme.GOLD)
 
     def _on_bg_hearing(self, _text: str):
@@ -276,20 +276,20 @@ class JarvisOverlay:
         )
 
     def _on_bg_error(self, msg: str):
-        self.bg_mic_fab.configure(text="🎙!", fg_color=theme.BG, border_color=theme.RED, text_color=theme.RED)
-        self._set_status(f"● {msg}", theme.RED)
+        self.bg_mic_fab.configure(text=i18n.t("jarvis_mic") + "!", fg_color=theme.BG, border_color=theme.RED, text_color=theme.RED)
+        self._set_status(msg, theme.RED)
         self._flash_fab(i18n.t("jarvis_mic_permission"), 4000)
 
     def _toggle_bg_listen(self):
         self.assistant.bg_listen_enabled = not self.assistant.bg_listen_enabled
         if self.assistant.bg_listen_enabled:
-            self.bg_mic_fab.configure(text="🎙", fg_color=theme.PANEL, border_color=theme.GOLD, text_color=theme.GOLD)
+            self.bg_mic_fab.configure(text=i18n.t("jarvis_mic"), fg_color=theme.PANEL, border_color=theme.GOLD, text_color=theme.GOLD)
             self._start_bg_voice()
             self._set_status(i18n.t("jarvis_starting"), theme.GOLD)
             self._flash_fab(i18n.t("jarvis_listening_fab"))
         else:
             self.assistant.stop_bg_listener()
-            self.bg_mic_fab.configure(text="🎙", fg_color=theme.BG, border_color=theme.FIELD, text_color=theme.MUTED)
+            self.bg_mic_fab.configure(text=i18n.t("jarvis_mic"), fg_color=theme.BG, border_color=theme.FIELD, text_color=theme.MUTED)
             self._set_status(i18n.t("jarvis_background_off"), theme.MUTED)
             self._flash_fab(i18n.t("jarvis_off_fab"))
 
@@ -302,7 +302,7 @@ class JarvisOverlay:
         self.fab.configure(text=label_text)
         self._fab_reset_job = self.root.after(
             duration_ms,
-            lambda: self.fab.configure(text="✦  JARVIS"),
+            lambda: self.fab.configure(text="JARVIS"),
         )
 
     def _on_bg_utterance(self, text: str):
@@ -314,13 +314,13 @@ class JarvisOverlay:
 
         booking = action.get("start_booking")
         if booking:
-            self._flash_fab(f"✓ Oda #{booking['room_id']}")
+            self._flash_fab(f"Oda #{booking['room_id']}")
         elif action.get("set_branch"):
             self._flash_fab(i18n.t("jarvis_branch_changed"))
         elif action.get("navigate"):
             self._flash_fab(i18n.t("jarvis_opening"))
         elif action.get("show_receipt"):
-            self._flash_fab("✓ PDF / QR")
+            self._flash_fab("PDF / QR")
         elif action.get("refresh"):
             self._flash_fab(i18n.t("jarvis_updated"))
 
@@ -388,11 +388,11 @@ class JarvisOverlay:
     def _toggle_voice(self):
         self.assistant.voice_enabled = not self.assistant.voice_enabled
         if self.assistant.voice_enabled:
-            self.voice_btn.configure(text="🔊", fg_color=theme.FIELD)
+            self.voice_btn.configure(text=i18n.t("jarvis_mute"), fg_color=theme.FIELD)
             self._set_status(i18n.t("jarvis_voice_on"), theme.GOLD)
         else:
             self.assistant.stop_speaking()
-            self.voice_btn.configure(text="🔇", fg_color=theme.PANEL)
+            self.voice_btn.configure(text=i18n.t("jarvis_unmute"), fg_color=theme.PANEL)
             self._set_status(i18n.t("jarvis_voice_off"), theme.MUTED)
 
     def refresh_language(self):
@@ -400,6 +400,7 @@ class JarvisOverlay:
         if language == self._language:
             return
         self._language = language
+        self.bg_mic_fab.configure(text=i18n.t("jarvis_mic"))
         was_open = self.is_open
         self.assistant.stop_speaking()
         self.assistant.stop_listening()
@@ -434,7 +435,7 @@ class JarvisOverlay:
         bubble = ctk.CTkFrame(
             row,
             fg_color=theme.FIELD if is_user else theme.BG,
-            corner_radius=12,
+            corner_radius=0,
             border_width=1,
             border_color=theme.GOLD if is_user else "#3C434F",
         )

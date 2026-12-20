@@ -36,7 +36,7 @@ def show_receipt_dialog(parent, reservation, branch=None):
     city_txt = f"LoftHouse {branch.city}" if branch else i18n.t("boutique_hotel", "LoftHouse Boutique Hotel")
     ctk.CTkLabel(
         header,
-        text=f"✦  {city_txt}",
+        text=city_txt,
         font=theme.heading(18),
         text_color=theme.GOLD,
     ).pack(pady=(12, 2))

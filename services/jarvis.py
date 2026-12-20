@@ -233,7 +233,7 @@ class JarvisAssistant:
         spoken = spoken.replace("•", "").replace("—", ", ")
         spoken = spoken.replace("→", " to " if use_en else " ile ")
         spoken = spoken.replace("|", ", ").replace("✦", "")
-        spoken = spoken.replace("★", " stars " if use_en else " yıldız ")
+        spoken = re.sub(r"(?<=\d)/5\b", " out of five" if use_en else " puan", spoken)
         spoken = spoken.replace("#", "number " if use_en else "numara ")
         spoken = re.sub(r"\.{2,}", ".", spoken)
         spoken = re.sub(r"\s+", " ", spoken).strip()
@@ -1498,7 +1498,7 @@ class JarvisAssistant:
         if any(k in q for k in ("reviews", "ratings", "customer support", "support team")):
             average, count = self.hotel.average_rating()
             review_text = (
-                f"Our average rating is {average:.1f} ★ from {count} guest reviews."
+                f"Our average rating is {average:.1f}/5 from {count} guest reviews."
                 if count
                 else "We do not have guest reviews yet."
             )
@@ -1518,7 +1518,7 @@ class JarvisAssistant:
                 f"Active reservations: {stats['active']} · Checked in: {stats['checked_in']} · "
                 f"Checked out: {stats['checked_out']} · Completed: {stats['completed']} · "
                 f"Cancelled: {stats['cancelled']}.\n"
-                f"Revenue: {self._fmt(stats['revenue'])} · Average rating: {stats['avg_rating']:.1f} ★ · "
+                f"Revenue: {self._fmt(stats['revenue'])} · Average rating: {stats['avg_rating']:.1f}/5 · "
                 f"Open support tickets: {stats['open_tickets']}."
             )
 
@@ -2048,7 +2048,7 @@ class JarvisAssistant:
         # 6. Yorumlar & Müşteri Hizmetleri
         if re.search(r"\byorum", q) or any(k in q for k in ("puan", "değerlendir", "degerlendir", "şikayet", "sikayet", "destek", "müşteri hizmet", "musteri hizmet")):
             avg, cnt = self.hotel.average_rating()
-            rating_line = f"Şu an {cnt} misafir yorumunda ortalamamız {avg:.1f} ★." if cnt else "Henüz yeni misafir yorumu eklenmemiş."
+            rating_line = f"Şu an {cnt} misafir yorumunda ortalamamız {avg:.1f}/5." if cnt else "Henüz yeni misafir yorumu eklenmemiş."
             return self._reply(
                 f"LoftHouse Misafir Değerlendirmeleri & 7/24 Destek:\n"
                 f"• {rating_line}\n"
@@ -2290,7 +2290,7 @@ class JarvisAssistant:
                 f"Aktif: {stats['active']} (Check-in: {stats['checked_in']}) · "
                 f"Çıkış: {stats['checked_out']} · Tamamlandı: {stats['completed']} · "
                 f"İptal: {stats['cancelled']} · VIP: {vip_count}\n"
-                f"Toplam gelir: {self._fmt(stats['revenue'])} · Ortalama puan: {stats['avg_rating']:.1f} ★ · Açık destek: {stats['open_tickets']}",
+                f"Toplam gelir: {self._fmt(stats['revenue'])} · Ortalama puan: {stats['avg_rating']:.1f}/5 · Açık destek: {stats['open_tickets']}",
                 "Güncel doluluk oranını ve otel istatistiklerini ekrana getirdim.",
             )
 
