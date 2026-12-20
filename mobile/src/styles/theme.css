@@ -11,6 +11,9 @@
   --red-hover: #97433C;
   /* lighter red for error text only: --red on --bg is too dark for small text (contrast 2.6:1) */
   --red-text: #E08A82;
+  /* RESERVATION_STATUS_COLORS of theme.py (active is gold, cancelled red) */
+  --status-checked-in: #3B82F6;
+  --status-done: #22C55E;
 
   --heading: Georgia, 'Times New Roman', serif;
   --body: Arial, Helvetica, sans-serif;
@@ -139,6 +142,36 @@ input {
   background: var(--red-hover);
 }
 
+/* CTkSegmentedButton: TR / EN, map layers, review stars */
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.segmented button {
+  flex: 1;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  font-size: var(--text-small);
+  font-weight: bold;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segmented button:hover {
+  background: var(--field);
+}
+
+.segmented button.is-selected {
+  background: var(--gold);
+  color: var(--bg);
+}
+
 /* text fields of the dialogs (widgets.py entry()) */
 .text-input {
   display: block;
@@ -203,6 +236,13 @@ input {
   margin: 12px 0 0;
   font-size: var(--text-body);
   color: var(--red-text);
+}
+
+/* confirmations shown in place of the desktop message boxes ("Your review has been saved!") */
+.success {
+  margin: 12px 0 0;
+  font-size: var(--text-body);
+  color: var(--gold);
 }
 
 .btn-sold-out {
