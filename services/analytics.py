@@ -1,6 +1,49 @@
 from collections import defaultdict
 
 
+class AnalyticsService:
+    """Dashboard figures: occupancy of a day and overall statistics."""
+
+    def __init__(self, availability, reservations, reviews, support):
+        self.availability = availability
+        self.reservations = reservations
+        self.reviews = reviews
+        self.support = support
+
+    def occupancy(self, day):
+        stat = self.availability.daily_status(day)
+        occupied = sum(1 for _, r in stat if r)
+        total = len(stat)
+        return {
+            "total": total,
+            "occupied": occupied,
+            "free": total - occupied,
+            "rate": round(occupied / total * 100, 1) if occupied else 0.0,
+        }
+
+    def statistics(self):
+        everything = self.reservations.load_reservations()
+        paid = [r for r in everything if r.status != "cancelled"]
+        avg_rating, _ = self.reviews.average_rating()
+        open_tickets = sum(
+            1 for tk in self.support.load_support_tickets() if tk.get("status") != "resolved"
+        )
+
+        return {
+            "total_reservations": len(everything),
+            "active": sum(1 for r in everything if r.status in ("active", "checked_in")),
+            "checked_in": sum(1 for r in everything if r.status == "checked_in"),
+            "checked_out": sum(1 for r in everything if r.status == "checked_out"),
+            "completed": sum(1 for r in everything if r.status == "completed"),
+            "cancelled": len(everything) - len(paid),
+            "guests": sum(r.guests_count for r in paid),
+            "revenue": round(sum(r.total_price for r in paid), 2),
+            "avg_nights": round(sum(r.nights for r in paid) / len(paid), 1) if paid else 0,
+            "avg_rating": avg_rating,
+            "open_tickets": open_tickets,
+        }
+
+
 def calculate_analytics(reservations, branches):
     branch_names = {str(branch.id): branch.city for branch in branches}
     branch_stats = {
