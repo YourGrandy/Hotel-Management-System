@@ -21,16 +21,17 @@ AUTO_REFRESH_MS = 2000
 
 
 class MyAdminPage(ctk.CTkFrame):
-    def __init__(self, master, hotel, **options):
+    def __init__(self, master, app, **options):
         super().__init__(master, fg_color=theme.BG)
         self.holder = None
         self.view = None
         self.menu_buttons = {}
-        self.hotel = hotel
+        self.app = app
+        self.hotel = app.hotel
         self.current_section = "Dashboard"
         self.current_view = None
-        if self.hotel.jarvis is not None:
-            self.hotel.jarvis.hide_overlay()
+        if self.app.jarvis is not None:
+            self.app.jarvis.hide_overlay()
 
         menu = ctk.CTkFrame(self, width=250, corner_radius=0, fg_color=theme.PANEL)
         menu.pack(side="left", fill="y")
@@ -91,13 +92,13 @@ class MyAdminPage(ctk.CTkFrame):
         if self.current_section == "Dashboard":
             selected_day = self.current_view.displayed_day
 
-        self.hotel.refresh_current_page()
+        self.app.refresh_current_page()
 
         if selected_day is not None:
-            dashboard = self.hotel.page.current_view
+            dashboard = self.app.page.current_view
             dashboard.form.set("date", selected_day)
             dashboard.refresh()
 
     def logout(self):
-        self.hotel.isAdmin = False
-        self.hotel.show("customer")
+        self.app.is_admin = False
+        self.app.show("customer")

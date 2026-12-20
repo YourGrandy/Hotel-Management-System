@@ -2,6 +2,7 @@ import logging
 
 import customtkinter as ctk
 from services.hotel_system import HotelSystem
+from gui.app import App
 from services import i18n
 from gui.jarvis_widget import JarvisOverlay
 
@@ -14,9 +15,9 @@ def main():
     root = ctk.CTk()
     root.title(i18n.t("app_title", "LoftHouse — Hotel Reservation System"))
     root.geometry("1280x780")
-    hotel = HotelSystem(root)
-    hotel.jarvis = JarvisOverlay(root, hotel)
-    hotel.show("customer")
+    app = App(root, HotelSystem())
+    app.jarvis = JarvisOverlay(root, app)
+    app.show("customer")
     root.mainloop()
 
 

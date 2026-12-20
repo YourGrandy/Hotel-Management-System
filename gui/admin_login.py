@@ -6,12 +6,13 @@ from .widgets import label, entry, button
 from services import i18n
 
 class AdminLogin(ctk.CTkFrame):
-    def __init__(self, master, hotel):
+    def __init__(self, master, app):
         super().__init__(master, fg_color=theme.BG, corner_radius=0)
         self.master = master 
-        self.hotel = hotel
+        self.app = app
+        self.hotel = app.hotel
 
-        button(self, text="←  Return", command=lambda: self.hotel.show("customer"), width=120, height=38,
+        button(self, text="←  Return", command=lambda: self.app.show("customer"), width=120, height=38,
                corner_radius=19, kind="ghost", border_width=1, border_color=theme.FIELD
                ).pack(anchor="nw", padx=35, pady=20)
 
@@ -33,8 +34,8 @@ class AdminLogin(ctk.CTkFrame):
         
     def login(self):
         if self.hotel.check_login(self.username.get(), self.password.get()):
-            self.hotel.isAdmin = True
-            self.hotel.show('admin')
+            self.app.is_admin = True
+            self.app.show('admin')
         else:
             self.password.delete(0, 'end')
             messagebox.showerror(

@@ -114,13 +114,14 @@ class CustomerPanel(ctk.CTkFrame):
     """One scrolling page: navigation, hero with booking bar, room types, map of hotels,
     guest reviews, reservation lookup, footer. Prices and photos follow the chosen hotel (branch)."""
 
-    def __init__(self, parent_window, hotel=None):
+    def __init__(self, parent_window, app):
         super().__init__(master=parent_window, fg_color=theme.BG)
         self.parent_window = parent_window
-        self.hotel = hotel
-        self.branches = hotel.load_branches()
+        self.app = app
+        self.hotel = app.hotel
+        self.branches = self.hotel.load_branches()
         self.branches_by_id = {branch.id: branch for branch in self.branches}
-        self.branch = hotel.get_branch(DEFAULT_BRANCH_ID)
+        self.branch = self.hotel.get_branch(DEFAULT_BRANCH_ID)
         self._show_all = False
         self._room_images_cache = {}
         self._room_cards = []
@@ -549,14 +550,14 @@ class CustomerPanel(ctk.CTkFrame):
         label(self.nav_inner, text=i18n.t("brand_subtitle"), size=theme.TEXT_SMALL, color=theme.MUTED).pack(
             side="left", padx=12, pady=(6, 0))
 
-        create_lang_currency_bar(self.nav_inner, on_change=self.hotel.refresh_current_page).pack(
+        create_lang_currency_bar(self.nav_inner, on_change=self.app.refresh_current_page).pack(
             side="right", padx=(18, 0)
         )
 
         self.admin_nav_button = ctk.CTkButton(
             self.nav_inner,
             text=i18n.t("nav_admin", "Admin"),
-            command=lambda: self.hotel.show("admin"),
+            command=lambda: self.app.show("admin"),
             width=92,
             height=34,
             corner_radius=17,
@@ -1384,7 +1385,7 @@ class CustomerPanel(ctk.CTkFrame):
                     i18n.t("thanks"),
                     i18n.t("review_saved_message"),
                 )
-                self.hotel.refresh_current_page()
+                self.app.refresh_current_page()
             except ValueError as err:
                 messagebox.showwarning(i18n.t("missing_info"), i18n.translate(str(err)))
 
