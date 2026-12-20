@@ -1,47 +1,13 @@
 import datetime
-import re
 
 import customtkinter as ctk
 
 from services import i18n
+# the card rules live in services/, so the API for the mobile app uses the same checks
+from services.payment import CARD_METHOD, HOTEL_METHOD, expiry_dropdown_options, validate_card_details
 from . import theme
+from .number_input import bind_number_input, format_digits
 from .widgets import button, label
-
-
-CARD_METHOD = "Credit/Debit Card"
-HOTEL_METHOD = "Pay at Hotel"
-
-
-def expiry_dropdown_options(today=None):
-    today = today or datetime.date.today()
-    months = [f"{month:02d}" for month in range(1, 13)]
-    years = [f"{year % 100:02d}" for year in range(today.year, today.year + 11)]
-    return months, years
-
-
-def validate_card_details(cardholder, card_number, expiry, cvv, today=None):
-    if not cardholder.strip():
-        return i18n.t("card_name_required")
-
-    normalized_number = card_number.replace(" ", "")
-    if not re.fullmatch(r"[0-9]{16}", normalized_number):
-        return i18n.t("card_number_invalid")
-
-    match = re.fullmatch(r"([0-9]{2})/([0-9]{2})", expiry.strip())
-    if not match:
-        return i18n.t("card_expiry_invalid")
-
-    month = int(match.group(1))
-    year = 2000 + int(match.group(2))
-    today = today or datetime.date.today()
-    if month < 1 or month > 12:
-        return i18n.t("card_expiry_invalid")
-    if (year, month) < (today.year, today.month):
-        return i18n.t("card_expired")
-
-    if not re.fullmatch(r"[0-9]{3,4}", cvv.strip()):
-        return i18n.t("card_cvv_invalid")
-    return None
 
 
 class PaymentDialog(ctk.CTkToplevel):
@@ -144,6 +110,7 @@ class PaymentDialog(ctk.CTkToplevel):
 
         self.cardholder_entry = self._card_entry("cardholder_name")
         self.card_number_entry = self._card_entry("card_number")
+        bind_number_input(self.card_number_entry, lambda value: format_digits(value, (4, 4, 4), 16))
 
         card_row = ctk.CTkFrame(self.card_fields, fg_color="transparent")
         card_row.pack(fill="x", padx=12, pady=(0, 8))
@@ -188,6 +155,7 @@ class PaymentDialog(ctk.CTkToplevel):
         self.expiry_year_menu.set(f"{today.year % 100:02d}")
         self.expiry_year_menu.pack(side="left", fill="x", expand=True, padx=(4, 0))
         self.cvv_entry = self._card_entry("card_cvv", parent=card_row, width=120)
+        bind_number_input(self.cvv_entry, lambda value: format_digits(value, (), 4))
         self.cvv_entry.pack(side="right", fill="x", expand=True, padx=(6, 0))
 
         label(

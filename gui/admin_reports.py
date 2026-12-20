@@ -10,6 +10,7 @@ from matplotlib.patches import Patch
 from matplotlib.ticker import MaxNLocator
 
 from . import theme
+from .number_input import bind_number_input, format_phone
 from .widgets import label, button, Form, Table
 from .receipt_dialog import show_receipt_dialog
 from models.entities import ROOM_TYPES
@@ -358,6 +359,7 @@ class Reservations(ctk.CTkFrame):
             self.table.tree.tag_configure(status, foreground=color)
         self.table.on_select(self.load_selected)
         self.form = Form(self, self.FIELDS, columns=4, width=180)
+        bind_number_input(self.form.inputs["phone"], format_phone)
         self.form.pack(anchor="w", pady=10)
         button_row(
             self,
@@ -481,9 +483,9 @@ class CalendarView(ctk.CTkFrame):
 
         controls = ctk.CTkFrame(self, fg_color="transparent")
         controls.pack(fill="x", pady=(0, 10))
-        button(controls, "◀ -7 Days", lambda: self._shift(-7), kind="ghost", width=110).pack(side="left", padx=(0, 6))
+        button(controls, "-7 Days", lambda: self._shift(-7), kind="ghost", width=110).pack(side="left", padx=(0, 6))
         button(controls, "Today", self._go_today, kind="gold", width=90).pack(side="left", padx=(0, 6))
-        button(controls, "+7 Days ▶", lambda: self._shift(7), kind="ghost", width=110).pack(side="left", padx=(0, 14))
+        button(controls, "+7 Days", lambda: self._shift(7), kind="ghost", width=110).pack(side="left", padx=(0, 14))
 
         branch_names = ["All Branches"] + [b.city for b in self.branches]
         branch_names[0] = i18n.translate(branch_names[0])
@@ -727,7 +729,7 @@ class GuestsView(ctk.CTkFrame):
                     g["stays"],
                     g["total_nights"],
                     i18n.format_price(g["total_spend"]),
-                    f"★ {g['tier']}" if g["tier"] == "VIP" else g["tier"],
+                    g["tier"],
                 ],
             )
             for idx, g in enumerate(guests, start=1)
@@ -758,7 +760,7 @@ class FeedbackView(ctk.CTkFrame):
         cards(
             self.body,
             [
-                ("Average Rating", f"{avg:.1f} ★" if cnt else "—"),
+                ("Average Rating", f"{avg:.1f}/5" if cnt else "—"),
                 ("Total Reviews", cnt),
                 ("Open Support Tickets", open_t),
             ],
@@ -806,10 +808,10 @@ class FeedbackView(ctk.CTkFrame):
         for rv in reversed(reviews):
             box = ctk.CTkFrame(self.body, fg_color=theme.PANEL, corner_radius=12)
             box.pack(fill="x", pady=4)
-            stars = "★" * int(rv.get("rating", 5)) + "☆" * (5 - int(rv.get("rating", 5)))
+            rating = rv.get("rating", 5)
             label(
                 box,
-                f"{stars}   {rv.get('guest_name')}  ·  {rv.get('created_at')}",
+                f"{rating}/5   {rv.get('guest_name')}  ·  {rv.get('created_at')}",
                 13,
                 theme.GOLD,
                 weight="bold",

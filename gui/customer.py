@@ -19,6 +19,7 @@ from services.phone import (
 )
 from . import theme
 from .widgets import label, entry, button, text, scale_of
+from .number_input import bind_number_input, format_phone
 from .payment import PaymentDialog
 from .receipt_dialog import show_receipt_dialog
 from .topbar_controls import create_lang_currency_bar
@@ -35,8 +36,10 @@ MAP_LAT_BOTTOM = -58.0
 MAX_CONTENT_WIDTH = 1140
 SIDE_PADDING = 32
 MAX_WHEEL_STEP = 180
-WHEEL_COALESCE_INTERVAL_MS = 12
-SCROLL_FRAME_INTERVAL_MS = 16
+# smooth wheel scrolling: every frame the page covers part of the way left to the target;
+# after one half-life half of the distance is done, so a wheel notch settles in about 0.2 s
+SCROLL_FRAME_MS = 15
+SCROLL_HALF_LIFE_MS = 30
 SCROLL_SPY_INTERVAL_MS = 80
 WHEEL_DEDUP_SECONDS = 0.05
 HERO_HEIGHT = 430
@@ -126,11 +129,11 @@ class CustomerPanel(ctk.CTkFrame):
         self._story_columns = 0
         self._jobs = {}  # delayed redraws, one per name
         self._scroll_bindings = []
-        self._scroll_target_y = None
-        self._scroll_accumulator = 0.0
         self._pending_scroll_delta = 0.0
-        self._wheel_after_id = None
-        self._scroll_after_id = None
+        self._scroll_animation_id = None
+        self._scroll_position = None  # where the page is during the animation, in pixels
+        self._scroll_target = None
+        self._last_scroll_frame_at = 0.0
         self._last_touchpad_scroll_at = None
         self._scroll_spy_after_id = None
         self._scroll_spy_fraction = 0.0
@@ -224,7 +227,7 @@ class CustomerPanel(ctk.CTkFrame):
             if binding_id:
                 self._root()._unbind(("bind", "all", sequence), binding_id)
         self._scroll_bindings.clear()
-        self._stop_page_scroll_animation()
+        self._cancel_pending_scroll()
         super().destroy()
 
     def _section_header(self, parent, caption, title, subtitle=""):
@@ -322,7 +325,7 @@ class CustomerPanel(ctk.CTkFrame):
                       border_width=1, border_color=theme.GOLD, command=command)
 
     def scroll_to(self, section):
-        self._stop_page_scroll_animation()
+        self._cancel_pending_scroll()
         for key, nav_section in self._nav_sections.items():
             if nav_section is section:
                 self._set_active_nav_link(key)
@@ -333,19 +336,19 @@ class CustomerPanel(ctk.CTkFrame):
             # _parent_canvas is the canvas CTkScrollableFrame scrolls; it has no public scroll method
             self.page._parent_canvas.yview_moveto(section.winfo_y() / total_height)
 
-    def _stop_page_scroll_animation(self):
+    def _cancel_pending_scroll(self):
         if self._scroll_spy_after_id is not None:
             self.page._parent_canvas.after_cancel(self._scroll_spy_after_id)
             self._scroll_spy_after_id = None
-        if self._wheel_after_id is not None:
-            self.page._parent_canvas.after_cancel(self._wheel_after_id)
-            self._wheel_after_id = None
-        if self._scroll_after_id is not None:
-            self.page._parent_canvas.after_cancel(self._scroll_after_id)
-            self._scroll_after_id = None
-        self._scroll_target_y = None
-        self._scroll_accumulator = 0.0
+        self._stop_scroll_animation()
+
+    def _stop_scroll_animation(self):
+        if self._scroll_animation_id is not None:
+            self.page._parent_canvas.after_cancel(self._scroll_animation_id)
+            self._scroll_animation_id = None
         self._pending_scroll_delta = 0.0
+        self._scroll_position = None
+        self._scroll_target = None
 
     def _on_page_mousewheel(self, event, touchpad=False):
         if not self.page._check_if_valid_scroll(event.widget):
@@ -372,84 +375,57 @@ class CustomerPanel(ctk.CTkFrame):
             if delta == 0:
                 return "break"
 
-        canvas = self.page._parent_canvas
+        # the handler only collects the distance; the animation frames move the page
         delta = min(max(delta, -MAX_WHEEL_STEP), MAX_WHEEL_STEP)
         self._pending_scroll_delta += delta
-        if self._wheel_after_id is None:
-            self._wheel_after_id = canvas.after(
-                WHEEL_COALESCE_INTERVAL_MS, self._apply_pending_page_scroll
+        if self._scroll_animation_id is None:
+            self._last_scroll_frame_at = time.monotonic()
+            self._scroll_animation_id = self.page._parent_canvas.after(
+                SCROLL_FRAME_MS, self._animate_page_scroll
             )
         return "break"
 
-    def _apply_pending_page_scroll(self):
-        self._wheel_after_id = None
-        delta = self._pending_scroll_delta
-        self._pending_scroll_delta = 0.0
-        if delta == 0:
-            return
-
-        canvas = self.page._parent_canvas
-        region = canvas.bbox("all")
-        if region is None:
-            return
-
-        content_height = region[3] - region[1]
-        viewport_height = canvas.winfo_height()
-        max_offset = max(0, content_height - viewport_height)
-        if content_height <= 0 or max_offset == 0:
-            return
-
-        current_top = canvas.yview()[0]
-        current_y = (
-            self._scroll_target_y
-            if self._scroll_target_y is not None
-            else current_top * content_height + self._scroll_accumulator
-        )
-        requested_y = current_y - delta
-
-        self._scroll_target_y = min(max(requested_y, 0), max_offset)
-        if self._scroll_target_y != requested_y:
-            self._scroll_accumulator = 0.0
-        if self._scroll_after_id is None:
-            self._scroll_after_id = canvas.after(
-                SCROLL_FRAME_INTERVAL_MS, self._animate_page_scroll
-            )
-
     def _animate_page_scroll(self):
-        self._scroll_after_id = None
-        if self._scroll_target_y is None:
-            return
-
+        self._scroll_animation_id = None
         canvas = self.page._parent_canvas
         region = canvas.bbox("all")
         if region is None:
-            self._scroll_target_y = None
+            self._stop_scroll_animation()
             return
 
         content_height = region[3] - region[1]
-        if content_height <= 0:
-            self._scroll_target_y = None
-            return
-
         max_offset = max(0, content_height - canvas.winfo_height())
-        target_y = min(max(self._scroll_target_y, 0), max_offset)
-        current_y = canvas.yview()[0] * content_height
-        distance = target_y - current_y
-
-        if abs(distance) <= 3:
-            canvas.yview_moveto(target_y / content_height)
-            actual_y = canvas.yview()[0] * content_height
-            self._scroll_accumulator = target_y - actual_y
-            if target_y <= 0 or target_y >= max_offset:
-                self._scroll_accumulator = 0.0
-            self._scroll_target_y = None
+        if content_height <= 0 or max_offset == 0:
+            self._stop_scroll_animation()
             return
 
-        next_y = current_y + distance * 0.28
-        canvas.yview_moveto(next_y / content_height)
-        self._scroll_after_id = canvas.after(
-            SCROLL_FRAME_INTERVAL_MS, self._animate_page_scroll
+        actual_y = canvas.yview()[0] * content_height
+        # a new animation, or the page was moved by something else (scrollbar drag, keyboard)
+        if self._scroll_position is None or abs(actual_y - self._scroll_position) > 1.5:
+            self._scroll_position = actual_y
+            self._scroll_target = actual_y
+
+        self._scroll_target = min(
+            max(self._scroll_target - self._pending_scroll_delta, 0), max_offset
         )
+        self._pending_scroll_delta = 0.0
+
+        # frames take a different time to draw, so the step depends on the real time passed
+        now = time.monotonic()
+        elapsed_ms = (now - self._last_scroll_frame_at) * 1000
+        self._last_scroll_frame_at = now
+        remaining = self._scroll_target - self._scroll_position
+        if abs(remaining) < 0.5:
+            self._scroll_position = self._scroll_target
+        else:
+            self._scroll_position += remaining * (1 - 0.5 ** (elapsed_ms / SCROLL_HALF_LIFE_MS))
+
+        canvas.yview_moveto(self._scroll_position / content_height)
+        if self._scroll_position == self._scroll_target:
+            self._scroll_position = None
+            self._scroll_target = None
+        else:
+            self._scroll_animation_id = canvas.after(SCROLL_FRAME_MS, self._animate_page_scroll)
 
     # ---------- styles and images ----------
 
@@ -648,8 +624,8 @@ class CustomerPanel(ctk.CTkFrame):
             )
         )
         self.view_rooms_button.configure(text=i18n.tf("view_rooms_branch", city=branch.city))
-        self.footer_address.configure(text=f"⌖  {branch.address}")
-        self.footer_phone.configure(text=f"☎  {branch.phone}")
+        self.footer_address.configure(text=branch.address)
+        self.footer_phone.configure(text=branch.phone)
 
     # ---------- hero with the booking bar ----------
 
@@ -1356,11 +1332,13 @@ class CustomerPanel(ctk.CTkFrame):
         grid = ctk.CTkFrame(master=self.testimonials_section, fg_color="transparent")
         grid.pack(pady=(24, 0))
         saved_reviews = self.hotel.load_reviews()
-        stories = list(TESTIMONIALS)
+        stories = [(name, city, quote, 5) for name, city, quote in TESTIMONIALS]
         for rv in reversed(saved_reviews[-3:]):
             b = self.branches_by_id.get(rv.get("branch"), self.branch)
-            stories.insert(0, (rv.get("guest_name", "Guest"), b.city, rv.get("comment", "")))
-        for name, city, quote in stories[:3]:
+            stories.insert(0, (
+                rv.get("guest_name", "Guest"), b.city, rv.get("comment", ""), rv.get("rating", 5)
+            ))
+        for name, city, quote, rating in stories[:3]:
             card = ctk.CTkFrame(master=grid, fg_color=theme.PANEL, corner_radius=18,
                                 border_width=1, border_color=theme.FIELD, width=STORY_WIDTH)
             initials = "".join(part[0] for part in name.replace(".", "").split())[:2] or "G"
@@ -1369,7 +1347,7 @@ class CustomerPanel(ctk.CTkFrame):
             avatar.pack_propagate(False)
             ctk.CTkLabel(master=avatar, text=initials, fg_color="transparent", text_color=theme.BG,
                          font=theme.heading(theme.TEXT_TITLE)).place(relx=0.5, rely=0.5, anchor="center")
-            label(card, text="★ ★ ★ ★ ★", size=theme.TEXT_SMALL, color=theme.GOLD).pack()
+            label(card, text=f"{rating}/5", size=theme.TEXT_SMALL, color=theme.GOLD).pack()
             ctk.CTkLabel(master=card, text=f"“{i18n.translate(quote)}”", text_color=theme.WHITE, wraplength=STORY_WIDTH - 56,
                          justify="center", font=(theme.HEADING, theme.TEXT_LEAD, "italic")).pack(padx=28, pady=(12, 16))
             label(card, text=name, size=theme.TEXT_BODY, weight="bold").pack()
@@ -1389,18 +1367,18 @@ class CustomerPanel(ctk.CTkFrame):
         # 1. Rate Us
         rate_card = ctk.CTkFrame(forms_row, fg_color=theme.PANEL, corner_radius=20, border_width=1, border_color=theme.FIELD)
         rate_card.grid(row=0, column=0, padx=(0, 12), sticky="nsew")
-        label(rate_card, text=f"★  {i18n.t('rate_us_title', 'Bizi Değerlendirin')}", size=18, color=theme.GOLD, serif=True).pack(anchor="w", padx=22, pady=(20, 10))
+        label(rate_card, text=i18n.t("rate_us_title", "Bizi Değerlendirin"), size=18, color=theme.GOLD, serif=True).pack(anchor="w", padx=22, pady=(20, 10))
         rv_name = entry(rate_card, text="Adınız Soyadınız / Your Name", width=320, height=36)
         rv_name.pack(fill="x", padx=22, pady=(0, 8))
-        rv_rating = ctk.CTkSegmentedButton(rate_card, values=["1 ★", "2 ★", "3 ★", "4 ★", "5 ★"], selected_color=theme.GOLD, selected_hover_color=theme.GOLD_HOVER)
-        rv_rating.set("5 ★")
+        rv_rating = ctk.CTkSegmentedButton(rate_card, values=["1", "2", "3", "4", "5"], selected_color=theme.GOLD, selected_hover_color=theme.GOLD_HOVER)
+        rv_rating.set("5")
         rv_rating.pack(fill="x", padx=22, pady=(0, 8))
         rv_comment = entry(rate_card, text="Konaklamanız nasıldı? / Share your experience...", width=320, height=36)
         rv_comment.pack(fill="x", padx=22, pady=(0, 12))
 
         def submit_review():
             try:
-                stars = int(rv_rating.get().split()[0])
+                stars = int(rv_rating.get())
                 self.hotel.add_review(rv_name.get(), stars, rv_comment.get(), branch_id=self.branch.id)
                 messagebox.showinfo(
                     i18n.t("thanks"),
@@ -1415,7 +1393,7 @@ class CustomerPanel(ctk.CTkFrame):
         # 2. 24/7 Customer Support
         sup_card = ctk.CTkFrame(forms_row, fg_color=theme.PANEL, corner_radius=20, border_width=1, border_color=theme.FIELD)
         sup_card.grid(row=0, column=1, padx=(12, 0), sticky="nsew")
-        label(sup_card, text=f"☎  {i18n.t('support_title', '7/24 Müşteri Hizmetleri')}", size=18, color=theme.GOLD, serif=True).pack(anchor="w", padx=22, pady=(20, 10))
+        label(sup_card, text=i18n.t("support_title", "7/24 Müşteri Hizmetleri"), size=18, color=theme.GOLD, serif=True).pack(anchor="w", padx=22, pady=(20, 10))
         sup_name = entry(sup_card, text="Adınız Soyadınız / Your Name", width=320, height=36)
         sup_name.pack(fill="x", padx=22, pady=(0, 8))
         sup_contact = entry(sup_card, text="E-posta veya Telefon / Email or Phone", width=320, height=36)
@@ -1554,6 +1532,9 @@ class CustomerPanel(ctk.CTkFrame):
             height=38,
         )
         phone_entry.pack(side="right", fill="x", expand=True)
+        refresh_phone = bind_number_input(
+            phone_entry, lambda value: format_phone(value, selected_phone_country)
+        )
 
         def phone_popup_is_open():
             return (
@@ -1573,6 +1554,7 @@ class CustomerPanel(ctk.CTkFrame):
             phone_entry.configure(
                 placeholder_text=PHONE_COUNTRY_DETAILS[country_option]["example"]
             )
+            refresh_phone()
             dismiss_phone_country_popup()
             phone_country_button.focus_set()
 
@@ -2070,6 +2052,7 @@ class CustomerPanel(ctk.CTkFrame):
 
         self._dialog_caption(form, "PHONE NUMBER *")
         phone_entry = entry(form, text="e.g. +387 61 123 456", width=420, height=38)
+        bind_number_input(phone_entry, format_phone)
         phone_entry.insert(0, reservation.guest.phone)
         phone_entry.pack(fill="x", pady=(0, 10))
 
