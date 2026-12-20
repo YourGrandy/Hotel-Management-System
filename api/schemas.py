@@ -8,8 +8,17 @@ import datetime
 
 from pydantic import BaseModel
 
+from services import gmaps
+
 
 # request bodies
+class CardData(BaseModel):
+    cardholder: str
+    number: str
+    expiry: str  # MM/YY
+    cvv: str
+
+
 class ReservationCreate(BaseModel):
     room_id: int
     guest_name: str
@@ -18,6 +27,31 @@ class ReservationCreate(BaseModel):
     check_in: datetime.date
     check_out: datetime.date
     guests_count: int
+    branch_id: str
+    # second step of the booking, as gui/payment.py: "card" (checked, never stored) or "hotel"
+    payment_method: str = "hotel"
+    card: CardData | None = None
+
+
+class GuestCheck(BaseModel):
+    """Contact form of the booking dialog, checked before the payment step."""
+    guest_name: str
+    guest_email: str
+    phone_country: str  # an option of services/phone.py, e.g. "TR +90"
+    local_phone: str
+
+
+class ReviewCreate(BaseModel):
+    guest_name: str
+    rating: int
+    comment: str
+    branch_id: str
+
+
+class SupportTicketCreate(BaseModel):
+    guest_name: str
+    contact: str
+    message: str
     branch_id: str
 
 
@@ -57,6 +91,8 @@ def branch_to_json(branch) -> dict:
         "decimals": branch.decimals,
         "latitude": branch.latitude,
         "longitude": branch.longitude,
+        "maps_url": gmaps.maps_place_url(branch),
+        "directions_url": gmaps.maps_directions_url(branch),
     }
 
 
@@ -91,4 +127,16 @@ def reservation_to_json(reservation) -> dict:
         "price_per_night": reservation.price_per_night,
         "total_price": reservation.total_price,
         "status": reservation.status,
+        "payment_method": reservation.payment_method,
+        "payment_status": reservation.payment_status,
+    }
+
+
+def quote_to_json(quote: dict) -> dict:
+    """HotelSystem.calculate_stay_price() without the per-day breakdown (dates are not JSON)."""
+    return {
+        "nights": quote["nights"],
+        "total": quote["total"],
+        "avg_nightly": quote["avg_nightly"],
+        "tags": quote["tags"],
     }

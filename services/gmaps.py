@@ -185,6 +185,17 @@ class GoogleMapsTileProvider:
             except Exception:
                 pass
 
+    def tile_file(self, layer: str, z: int, x: int, y: int) -> Path | None:
+        """Path of one cached tile, downloaded first if needed (used by the API for the mobile map).
+        None when the tile does not exist or cannot be downloaded."""
+        if layer not in LAYERS or not MIN_ZOOM <= z <= MAX_ZOOM or not 0 <= y < 2 ** z:
+            return None
+        key = (layer, z, x % (2 ** z), y)
+        if self._get_cached(key) is None:
+            self._download_tile(key, on_ready=None)
+        path = self._tile_path(*key)
+        return path if path.exists() else None
+
     def _placeholder_tile(self, bg_color: str = "#1C2128") -> Image.Image:
         img = Image.new("RGB", (TILE_SIZE, TILE_SIZE), bg_color)
         draw = ImageDraw.Draw(img)
