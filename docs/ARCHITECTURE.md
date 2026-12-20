@@ -185,6 +185,20 @@ FastAPI server that connects the Vue mobile app (`mobile/`) to `services/`.
   objects into JSON dicts (the models themselves stay unchanged).
 - Admin endpoints (`/admin/...`) use HTTP Basic with the desktop admin login
   (`HotelSystem.check_login`).
+- Language and currency: the app sends `X-Lang` / `X-Currency` (plain links such as the
+  PDF receipt use `?lang=&currency=`); a middleware sets them in `services/i18n.py` for each
+  request, so service messages, pricing tags and receipts match the app. `i18n.py` keeps
+  them as module state, which is fine for a demo with one client.
+- Endpoints for the customer page besides rooms and reservations: `/i18n/{lang}` (texts and
+  currencies of `services/i18n.py`), `/rooms/types` with the price `quote` of
+  `calculate_stay_price`, `/phone-countries` and `/guests/check` (booking dialog),
+  `payment_method` + `card` in `POST /reservations` (checked by `services/payment.py`,
+  never stored), `/reservations/{id}/qr.png` and `/receipt.pdf` (`services/receipt.py`),
+  `/reviews`, `/support-tickets`, `/map-tiles/{layer}/{z}/{x}/{y}.png` (the tile cache of
+  `services/gmaps.py`).
+
+`services/payment.py` holds the demo card rules, shared by `gui/payment.py` and the API
+(the API must not import `gui/`).
 
 The API and the desktop app share only the JSON files. The open admin panel
 checks `HotelSystem.data_version()` (file modification times) every 2 seconds
@@ -213,7 +227,10 @@ Inside `mobile/src`:
 - `store.js` — shared reactive state (chosen hotel, search fields, rooms,
   lookup results) and the actions components call. The only file that
   uses `api.js`; it follows the steps of `gui/customer.py`.
-- `content.js` — static texts, photos and formatting (prices, dates).
+- `i18n.js` — chosen language and currency (saved on the phone) and the functions of
+  `services/i18n.py` in JS (`t`, `tf`, `translate`, `formatPrice`, ...); the words themselves
+  come from the API, only the splash texts live here (they are needed before the server answers).
+- `content.js` — sample stories, navigation, photos and date helpers.
 - `components/` — sections of the page and the dialogs; they read the store
   and call its actions, they never call the API themselves.
 - `logo.js` + `SplashScreen.vue` — brand book wordmark split into letters and

@@ -90,18 +90,36 @@ but must retain the same visual identity.
 The customer page is one scrolling landing page
 (layout inspired by the WDM&Co hotel template, colors from theme.py):
 
-1. Navigation bar: logo, links Home / Rooms / Destinations / My Reservation / Contact.
+1. Navigation bar: logo, links Home / Rooms / Destinations / Reviews & Support /
+   My Reservation (the link of the section on the screen is gold on FIELD), TR / EN and
+   currency (TRY / EUR / RUB / BAM) selectors, Admin button (desktop only).
 2. Hero: photo of the chosen hotel with a dark gradient, rounded corners and a frosted
    booking bar (location, check-in, check-out, guests, round search button)
    hanging over its bottom edge. Drawn with Pillow on a canvas.
 3. Rooms: centered header, Available / All Rooms filter,
-   one card per room type (photo, price per night, free rooms left, Reserve button);
+   one card per room type (photo, average price per night with the weekend / season
+   tags of services/pricing.py, free rooms left, total for the stay, Reserve button);
    up to 4 columns, 4 cards on 3 columns are shown as 2 + 2.
-4. Destinations: dotted world map (img/world-map.png, drawn natively on a canvas)
-   with clickable gold pins, one pill button per hotel and the hotel's contact line.
-5. Guest stories: testimonial cards (initials avatar, stars, quote in Georgia italic).
-6. My Reservation: rounded panel with the lookup field, result cards below.
+4. Destinations: Google Maps view (services/gmaps.py tiles: Map / Satellite / Hybrid,
+   zoom, Focus on Branch, World, drag, double click) with gold pins, one pill button per
+   hotel, the hotel's contact line, View Rooms / Open in Google Maps / Get Directions.
+5. Reviews & Support: guest average, story cards (the newest saved reviews first,
+   initials avatar, numeric rating out of five, quote in Georgia italic), Rate Your Stay and 24/7 Support forms.
+6. My Reservation: rounded panel with the lookup field, result cards below
+   (border and badge in the status color, PDF / QR receipt, Edit / Cancel for active ones).
 7. Footer: about, links, contact of the chosen hotel, copyright line.
+
+The mouse wheel and touchpad scroll the page smoothly: the page eases to the scrolled
+position in about 0.2 s instead of jumping. Navigation links jump to their section at once.
+
+Booking takes two steps. Guests enter their details, then choose card payment or
+payment at the hotel. The PDF / QR receipt follows. Phone numbers use the selected
+country's digit groups and maximum length from services/phone.py. Card numbers
+display four groups of four digits. The security code accepts three or four digits.
+
+The mobile app (`mobile/`) has the same sections, texts and flow in one column,
+without Jarvis and without the Admin button. Its choice of language and currency is kept
+on the phone; the desktop default is Turkish with TRY.
 
 Content is centered with a maximum width of 1140 px.
 
