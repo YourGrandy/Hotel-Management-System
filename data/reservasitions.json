@@ -14,7 +14,7 @@
         "guest_count": 1,
         "price_per_night": 60.0,
         "total_price": 120.0,
-        "status": "active"
+        "status": "completed"
     },
     {
         "number": "LH-0D177A",
@@ -48,7 +48,7 @@
         "guest_count": 1,
         "price_per_night": 240.0,
         "total_price": 240.0,
-        "status": "active"
+        "status": "completed"
     },
     {
         "number": "LH-7009B1",
@@ -82,7 +82,7 @@
         "guest_count": 3,
         "price_per_night": 240.0,
         "total_price": 240.0,
-        "status": "active"
+        "status": "completed"
     },
     {
         "number": "LH-EA9F15",
@@ -99,7 +99,7 @@
         "guest_count": 2,
         "price_per_night": 95.0,
         "total_price": 285.0,
-        "status": "active"
+        "status": "completed"
     },
     {
         "number": "LH-D3AA10",
@@ -116,7 +116,7 @@
         "guest_count": 3,
         "price_per_night": 150.0,
         "total_price": 150.0,
-        "status": "active",
+        "status": "completed",
         "branch": "germany"
     },
     {
@@ -134,7 +134,2027 @@
         "guest_count": 2,
         "price_per_night": 240.0,
         "total_price": 240.0,
-        "status": "active",
+        "status": "completed",
         "branch": "japan"
+    },
+    {
+        "number": "LH-095682",
+        "guest": {
+            "first_name": "Jessica",
+            "last_name": "Parker",
+            "email": "nahhw@hahahha.com",
+            "phone": "+387 33333333"
+        },
+        "room_number": 301,
+        "room_type": "Family",
+        "check_in": "2026-12-19",
+        "check_out": "2026-12-20",
+        "guest_count": 2,
+        "price_per_night": 172.5,
+        "total_price": 172.5,
+        "status": "completed",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-ECD928",
+        "guest": {
+            "first_name": "Johan",
+            "last_name": "Schmidt",
+            "email": "johschmidt@gmail.com",
+            "phone": "+387 64 813 2786"
+        },
+        "room_number": 201,
+        "room_type": "Double",
+        "check_in": "2026-12-20",
+        "check_out": "2026-12-21",
+        "guest_count": 2,
+        "price_per_night": 114.0,
+        "total_price": 114.0,
+        "status": "active",
+        "branch": "germany",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-8F45EA",
+        "guest": {
+            "first_name": "Lena",
+            "last_name": "Rossi",
+            "email": "lena.rossi@example.com",
+            "phone": "+1 202 555 0116"
+        },
+        "room_number": 302,
+        "room_type": "Family",
+        "check_in": "2026-11-05",
+        "check_out": "2026-11-08",
+        "guest_count": 2,
+        "price_per_night": 148.5,
+        "total_price": 445.5,
+        "status": "completed",
+        "branch": "bosnia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-985D34",
+        "guest": {
+            "first_name": "Ada",
+            "last_name": "Martin",
+            "email": "ada.martin@example.com",
+            "phone": "+1 202 555 0152"
+        },
+        "room_number": 202,
+        "room_type": "Double",
+        "check_in": "2026-11-05",
+        "check_out": "2026-11-06",
+        "guest_count": 2,
+        "price_per_night": 85.5,
+        "total_price": 85.5,
+        "status": "completed",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-2318C7",
+        "guest": {
+            "first_name": "Emma",
+            "last_name": "Rossi",
+            "email": "emma.rossi@example.com",
+            "phone": "+1 202 555 0118"
+        },
+        "room_number": 106,
+        "room_type": "Single",
+        "check_in": "2026-11-06",
+        "check_out": "2026-11-11",
+        "guest_count": 1,
+        "price_per_night": 57.24,
+        "total_price": 286.2,
+        "status": "completed",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-CA3118",
+        "guest": {
+            "first_name": "Noah",
+            "last_name": "Morgan",
+            "email": "noah.morgan@example.com",
+            "phone": "+1 202 555 0123"
+        },
+        "room_number": 203,
+        "room_type": "Double",
+        "check_in": "2026-11-06",
+        "check_out": "2026-11-10",
+        "guest_count": 2,
+        "price_per_night": 91.91,
+        "total_price": 367.64,
+        "status": "completed",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-2C086A",
+        "guest": {
+            "first_name": "Alex",
+            "last_name": "Kim",
+            "email": "alex.kim@example.com",
+            "phone": "+1 202 555 0135"
+        },
+        "room_number": 303,
+        "room_type": "Family",
+        "check_in": "2026-11-07",
+        "check_out": "2026-11-13",
+        "guest_count": 3,
+        "price_per_night": 138.38,
+        "total_price": 830.25,
+        "status": "completed",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-292AC4",
+        "guest": {
+            "first_name": "Felix",
+            "last_name": "Kim",
+            "email": "felix.kim@example.com",
+            "phone": "+1 202 555 0146"
+        },
+        "room_number": 101,
+        "room_type": "Single",
+        "check_in": "2026-11-07",
+        "check_out": "2026-11-08",
+        "guest_count": 1,
+        "price_per_night": 62.1,
+        "total_price": 62.1,
+        "status": "completed",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-66BE50",
+        "guest": {
+            "first_name": "Olivia",
+            "last_name": "Rossi",
+            "email": "olivia.rossi@example.com",
+            "phone": "+1 202 555 0151"
+        },
+        "room_number": 104,
+        "room_type": "Single",
+        "check_in": "2026-11-08",
+        "check_out": "2026-11-09",
+        "guest_count": 1,
+        "price_per_night": 54.0,
+        "total_price": 54.0,
+        "status": "completed",
+        "branch": "japan",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-F34D3C",
+        "guest": {
+            "first_name": "Olivia",
+            "last_name": "Silva",
+            "email": "olivia.silva@example.com",
+            "phone": "+1 202 555 0140"
+        },
+        "room_number": 204,
+        "room_type": "Double",
+        "check_in": "2026-11-09",
+        "check_out": "2026-11-15",
+        "guest_count": 1,
+        "price_per_night": 89.77,
+        "total_price": 538.64,
+        "status": "completed",
+        "branch": "germany",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-E3D17F",
+        "guest": {
+            "first_name": "Alex",
+            "last_name": "Garcia",
+            "email": "alex.garcia@example.com",
+            "phone": "+1 202 555 0148"
+        },
+        "room_number": 102,
+        "room_type": "Single",
+        "check_in": "2026-11-09",
+        "check_out": "2026-11-10",
+        "guest_count": 1,
+        "price_per_night": 54.0,
+        "total_price": 54.0,
+        "status": "completed",
+        "branch": "germany",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-EADF65",
+        "guest": {
+            "first_name": "David",
+            "last_name": "Garcia",
+            "email": "david.garcia@example.com",
+            "phone": "+1 202 555 0155"
+        },
+        "room_number": 401,
+        "room_type": "Suite",
+        "check_in": "2026-11-12",
+        "check_out": "2026-11-14",
+        "guest_count": 3,
+        "price_per_night": 232.2,
+        "total_price": 464.4,
+        "status": "completed",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-D894A5",
+        "guest": {
+            "first_name": "Daniel",
+            "last_name": "Rossi",
+            "email": "daniel.rossi@example.com",
+            "phone": "+1 202 555 0117"
+        },
+        "room_number": 203,
+        "room_type": "Double",
+        "check_in": "2026-11-14",
+        "check_out": "2026-11-15",
+        "guest_count": 2,
+        "price_per_night": 98.32,
+        "total_price": 98.32,
+        "status": "completed",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-EC19A2",
+        "guest": {
+            "first_name": "Olivia",
+            "last_name": "Weber",
+            "email": "olivia.weber@example.com",
+            "phone": "+1 202 555 0125"
+        },
+        "room_number": 104,
+        "room_type": "Single",
+        "check_in": "2026-11-14",
+        "check_out": "2026-11-20",
+        "guest_count": 1,
+        "price_per_night": 55.35,
+        "total_price": 332.1,
+        "status": "completed",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-520610",
+        "guest": {
+            "first_name": "Olivia",
+            "last_name": "Keller",
+            "email": "olivia.keller@example.com",
+            "phone": "+1 202 555 0119"
+        },
+        "room_number": 101,
+        "room_type": "Single",
+        "check_in": "2026-11-15",
+        "check_out": "2026-11-19",
+        "guest_count": 1,
+        "price_per_night": 54.0,
+        "total_price": 216.0,
+        "status": "completed",
+        "branch": "japan",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-B1FA85",
+        "guest": {
+            "first_name": "Hana",
+            "last_name": "Kim",
+            "email": "hana.kim@example.com",
+            "phone": "+1 202 555 0120"
+        },
+        "room_number": 206,
+        "room_type": "Double",
+        "check_in": "2026-11-16",
+        "check_out": "2026-11-19",
+        "guest_count": 2,
+        "price_per_night": 85.5,
+        "total_price": 256.5,
+        "status": "completed",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-4F2A8D",
+        "guest": {
+            "first_name": "Olivia",
+            "last_name": "Martin",
+            "email": "olivia.martin@example.com",
+            "phone": "+1 202 555 0130"
+        },
+        "room_number": 106,
+        "room_type": "Single",
+        "check_in": "2026-11-16",
+        "check_out": "2026-11-18",
+        "guest_count": 1,
+        "price_per_night": 54.0,
+        "total_price": 108.0,
+        "status": "completed",
+        "branch": "bosnia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-6DA6E2",
+        "guest": {
+            "first_name": "Sofia",
+            "last_name": "Weber",
+            "email": "sofia.weber@example.com",
+            "phone": "+1 202 555 0142"
+        },
+        "room_number": 303,
+        "room_type": "Family",
+        "check_in": "2026-11-16",
+        "check_out": "2026-11-20",
+        "guest_count": 3,
+        "price_per_night": 135.0,
+        "total_price": 540.0,
+        "status": "completed",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-FA1D4C",
+        "guest": {
+            "first_name": "Lena",
+            "last_name": "Morgan",
+            "email": "lena.morgan@example.com",
+            "phone": "+1 202 555 0149"
+        },
+        "room_number": 402,
+        "room_type": "Suite",
+        "check_in": "2026-11-16",
+        "check_out": "2026-11-18",
+        "guest_count": 1,
+        "price_per_night": 216.0,
+        "total_price": 432.0,
+        "status": "completed",
+        "branch": "bosnia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-65B280",
+        "guest": {
+            "first_name": "Hana",
+            "last_name": "Bell",
+            "email": "hana.bell@example.com",
+            "phone": "+1 202 555 0127"
+        },
+        "room_number": 202,
+        "room_type": "Double",
+        "check_in": "2026-11-17",
+        "check_out": "2026-11-22",
+        "guest_count": 2,
+        "price_per_night": 90.63,
+        "total_price": 453.14,
+        "status": "completed",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-A3F4FF",
+        "guest": {
+            "first_name": "Ada",
+            "last_name": "Davis",
+            "email": "ada.davis@example.com",
+            "phone": "+1 202 555 0134"
+        },
+        "room_number": 103,
+        "room_type": "Single",
+        "check_in": "2026-11-17",
+        "check_out": "2026-11-20",
+        "guest_count": 1,
+        "price_per_night": 54.0,
+        "total_price": 162.0,
+        "status": "completed",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-C42BED",
+        "guest": {
+            "first_name": "Kai",
+            "last_name": "Bell",
+            "email": "kai.bell@example.com",
+            "phone": "+1 202 555 0138"
+        },
+        "room_number": 204,
+        "room_type": "Double",
+        "check_in": "2026-11-20",
+        "check_out": "2026-11-21",
+        "guest_count": 2,
+        "price_per_night": 98.32,
+        "total_price": 98.32,
+        "status": "completed",
+        "branch": "germany",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-54772D",
+        "guest": {
+            "first_name": "Lucas",
+            "last_name": "Davis",
+            "email": "lucas.davis@example.com",
+            "phone": "+1 202 555 0136"
+        },
+        "room_number": 104,
+        "room_type": "Single",
+        "check_in": "2026-11-21",
+        "check_out": "2026-11-25",
+        "guest_count": 1,
+        "price_per_night": 56.02,
+        "total_price": 224.1,
+        "status": "completed",
+        "branch": "japan",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-DF30C6",
+        "guest": {
+            "first_name": "Ada",
+            "last_name": "Costa",
+            "email": "ada.costa@example.com",
+            "phone": "+1 202 555 0143"
+        },
+        "room_number": 103,
+        "room_type": "Single",
+        "check_in": "2026-11-21",
+        "check_out": "2026-11-27",
+        "guest_count": 1,
+        "price_per_night": 55.35,
+        "total_price": 332.1,
+        "status": "completed",
+        "branch": "germany",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-BD6CFB",
+        "guest": {
+            "first_name": "David",
+            "last_name": "Rossi",
+            "email": "david.rossi@example.com",
+            "phone": "+1 202 555 0159"
+        },
+        "room_number": 208,
+        "room_type": "Double",
+        "check_in": "2026-11-22",
+        "check_out": "2026-11-24",
+        "guest_count": 1,
+        "price_per_night": 85.5,
+        "total_price": 171.0,
+        "status": "completed",
+        "branch": "germany",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-535322",
+        "guest": {
+            "first_name": "Sofia",
+            "last_name": "Novak",
+            "email": "sofia.novak@example.com",
+            "phone": "+1 202 555 0144"
+        },
+        "room_number": 106,
+        "room_type": "Single",
+        "check_in": "2026-11-23",
+        "check_out": "2026-11-26",
+        "guest_count": 1,
+        "price_per_night": 54.0,
+        "total_price": 162.0,
+        "status": "completed",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-42692C",
+        "guest": {
+            "first_name": "Emma",
+            "last_name": "Garcia",
+            "email": "emma.garcia@example.com",
+            "phone": "+1 202 555 0153"
+        },
+        "room_number": 202,
+        "room_type": "Double",
+        "check_in": "2026-11-24",
+        "check_out": "2026-11-25",
+        "guest_count": 1,
+        "price_per_night": 85.5,
+        "total_price": 85.5,
+        "status": "completed",
+        "branch": "bosnia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-D65489",
+        "guest": {
+            "first_name": "Ada",
+            "last_name": "Garcia",
+            "email": "ada.garcia@example.com",
+            "phone": "+1 202 555 0126"
+        },
+        "room_number": 402,
+        "room_type": "Suite",
+        "check_in": "2026-11-25",
+        "check_out": "2026-12-01",
+        "guest_count": 3,
+        "price_per_night": 226.8,
+        "total_price": 1360.8,
+        "status": "completed",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-FBEB84",
+        "guest": {
+            "first_name": "Daniel",
+            "last_name": "Costa",
+            "email": "daniel.costa@example.com",
+            "phone": "+1 202 555 0158"
+        },
+        "room_number": 204,
+        "room_type": "Double",
+        "check_in": "2026-11-25",
+        "check_out": "2026-11-29",
+        "guest_count": 1,
+        "price_per_night": 91.91,
+        "total_price": 367.64,
+        "status": "completed",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-255E84",
+        "guest": {
+            "first_name": "Noah",
+            "last_name": "Rossi",
+            "email": "noah.rossi@example.com",
+            "phone": "+1 202 555 0115"
+        },
+        "room_number": 202,
+        "room_type": "Double",
+        "check_in": "2026-11-26",
+        "check_out": "2026-11-27",
+        "guest_count": 1,
+        "price_per_night": 85.5,
+        "total_price": 85.5,
+        "status": "completed",
+        "branch": "bosnia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-685AE5",
+        "guest": {
+            "first_name": "Sara",
+            "last_name": "Garcia",
+            "email": "sara.garcia@example.com",
+            "phone": "+1 202 555 0150"
+        },
+        "room_number": 207,
+        "room_type": "Double",
+        "check_in": "2026-11-26",
+        "check_out": "2026-11-27",
+        "guest_count": 1,
+        "price_per_night": 85.5,
+        "total_price": 85.5,
+        "status": "completed",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-FE66E4",
+        "guest": {
+            "first_name": "Hana",
+            "last_name": "Weber",
+            "email": "hana.weber@example.com",
+            "phone": "+1 202 555 0114"
+        },
+        "room_number": 302,
+        "room_type": "Family",
+        "check_in": "2026-11-28",
+        "check_out": "2026-11-29",
+        "guest_count": 3,
+        "price_per_night": 155.25,
+        "total_price": 155.25,
+        "status": "completed",
+        "branch": "bosnia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-8F8468",
+        "guest": {
+            "first_name": "Adam",
+            "last_name": "Novak",
+            "email": "adam.novak@example.com",
+            "phone": "+1 202 555 0122"
+        },
+        "room_number": 104,
+        "room_type": "Single",
+        "check_in": "2026-11-28",
+        "check_out": "2026-12-04",
+        "guest_count": 1,
+        "price_per_night": 58.35,
+        "total_price": 350.1,
+        "status": "completed",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-966A48",
+        "guest": {
+            "first_name": "Mia",
+            "last_name": "Garcia",
+            "email": "mia.garcia@example.com",
+            "phone": "+1 202 555 0147"
+        },
+        "room_number": 106,
+        "room_type": "Single",
+        "check_in": "2026-11-29",
+        "check_out": "2026-11-30",
+        "guest_count": 1,
+        "price_per_night": 54.0,
+        "total_price": 54.0,
+        "status": "completed",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-930649",
+        "guest": {
+            "first_name": "Ivan",
+            "last_name": "Garcia",
+            "email": "ivan.garcia@example.com",
+            "phone": "+1 202 555 0113"
+        },
+        "room_number": 202,
+        "room_type": "Double",
+        "check_in": "2026-11-30",
+        "check_out": "2026-12-04",
+        "guest_count": 2,
+        "price_per_night": 92.62,
+        "total_price": 370.5,
+        "status": "completed",
+        "branch": "bosnia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-E30E50",
+        "guest": {
+            "first_name": "Daniel",
+            "last_name": "Weber",
+            "email": "daniel.weber@example.com",
+            "phone": "+1 202 555 0132"
+        },
+        "room_number": 203,
+        "room_type": "Double",
+        "check_in": "2026-12-05",
+        "check_out": "2026-12-07",
+        "guest_count": 2,
+        "price_per_night": 102.12,
+        "total_price": 204.25,
+        "status": "completed",
+        "branch": "japan",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-682381",
+        "guest": {
+            "first_name": "Lena",
+            "last_name": "Martin",
+            "email": "lena.martin@example.com",
+            "phone": "+1 202 555 0112"
+        },
+        "room_number": 102,
+        "room_type": "Single",
+        "check_in": "2026-12-06",
+        "check_out": "2026-12-11",
+        "guest_count": 1,
+        "price_per_night": 60.0,
+        "total_price": 300.0,
+        "status": "completed",
+        "branch": "germany",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-27F557",
+        "guest": {
+            "first_name": "Felix",
+            "last_name": "Novak",
+            "email": "felix.novak@example.com",
+            "phone": "+1 202 555 0145"
+        },
+        "room_number": 302,
+        "room_type": "Family",
+        "check_in": "2026-12-06",
+        "check_out": "2026-12-08",
+        "guest_count": 4,
+        "price_per_night": 150.0,
+        "total_price": 300.0,
+        "status": "completed",
+        "branch": "germany",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-30AA24",
+        "guest": {
+            "first_name": "Lucas",
+            "last_name": "Garcia",
+            "email": "lucas.garcia@example.com",
+            "phone": "+1 202 555 0124"
+        },
+        "room_number": 206,
+        "room_type": "Double",
+        "check_in": "2026-12-08",
+        "check_out": "2026-12-10",
+        "guest_count": 1,
+        "price_per_night": 95.0,
+        "total_price": 190.0,
+        "status": "completed",
+        "branch": "germany",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-38809B",
+        "guest": {
+            "first_name": "Mia",
+            "last_name": "Bell",
+            "email": "mia.bell@example.com",
+            "phone": "+1 202 555 0131"
+        },
+        "room_number": 402,
+        "room_type": "Suite",
+        "check_in": "2026-12-08",
+        "check_out": "2026-12-09",
+        "guest_count": 3,
+        "price_per_night": 240.0,
+        "total_price": 240.0,
+        "status": "completed",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-29CBDE",
+        "guest": {
+            "first_name": "Sofia",
+            "last_name": "Rossi",
+            "email": "sofia.rossi@example.com",
+            "phone": "+1 202 555 0129"
+        },
+        "room_number": 203,
+        "room_type": "Double",
+        "check_in": "2026-12-11",
+        "check_out": "2026-12-16",
+        "guest_count": 1,
+        "price_per_night": 100.7,
+        "total_price": 503.5,
+        "status": "completed",
+        "branch": "germany",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-7E91DB",
+        "guest": {
+            "first_name": "Lena",
+            "last_name": "Garcia",
+            "email": "lena.garcia@example.com",
+            "phone": "+1 202 555 0139"
+        },
+        "room_number": 101,
+        "room_type": "Single",
+        "check_in": "2026-12-11",
+        "check_out": "2026-12-12",
+        "guest_count": 1,
+        "price_per_night": 69.0,
+        "total_price": 69.0,
+        "status": "completed",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-0A0584",
+        "guest": {
+            "first_name": "Kai",
+            "last_name": "Davis",
+            "email": "kai.davis@example.com",
+            "phone": "+1 202 555 0156"
+        },
+        "room_number": 206,
+        "room_type": "Double",
+        "check_in": "2026-12-11",
+        "check_out": "2026-12-16",
+        "guest_count": 2,
+        "price_per_night": 100.7,
+        "total_price": 503.5,
+        "status": "completed",
+        "branch": "japan",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-89F621",
+        "guest": {
+            "first_name": "Daniel",
+            "last_name": "Kim",
+            "email": "daniel.kim@example.com",
+            "phone": "+1 202 555 0121"
+        },
+        "room_number": 402,
+        "room_type": "Suite",
+        "check_in": "2026-12-12",
+        "check_out": "2026-12-17",
+        "guest_count": 2,
+        "price_per_night": 247.2,
+        "total_price": 1236.0,
+        "status": "completed",
+        "branch": "germany",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-4BB13C",
+        "guest": {
+            "first_name": "Adam",
+            "last_name": "Bell",
+            "email": "adam.bell@example.com",
+            "phone": "+1 202 555 0141"
+        },
+        "room_number": 202,
+        "room_type": "Double",
+        "check_in": "2026-12-12",
+        "check_out": "2026-12-14",
+        "guest_count": 2,
+        "price_per_night": 102.12,
+        "total_price": 204.25,
+        "status": "completed",
+        "branch": "bosnia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-C927B7",
+        "guest": {
+            "first_name": "Kai",
+            "last_name": "Keller",
+            "email": "kai.keller@example.com",
+            "phone": "+1 202 555 0133"
+        },
+        "room_number": 105,
+        "room_type": "Single",
+        "check_in": "2026-12-13",
+        "check_out": "2026-12-18",
+        "guest_count": 1,
+        "price_per_night": 60.0,
+        "total_price": 300.0,
+        "status": "completed",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-E028F7",
+        "guest": {
+            "first_name": "Adam",
+            "last_name": "Silva",
+            "email": "adam.silva@example.com",
+            "phone": "+1 202 555 0128"
+        },
+        "room_number": 102,
+        "room_type": "Single",
+        "check_in": "2026-12-14",
+        "check_out": "2026-12-17",
+        "guest_count": 1,
+        "price_per_night": 60.0,
+        "total_price": 180.0,
+        "status": "completed",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-E6054F",
+        "guest": {
+            "first_name": "Mia",
+            "last_name": "Kim",
+            "email": "mia.kim@example.com",
+            "phone": "+1 202 555 0137"
+        },
+        "room_number": 205,
+        "room_type": "Double",
+        "check_in": "2026-12-15",
+        "check_out": "2026-12-18",
+        "guest_count": 1,
+        "price_per_night": 95.0,
+        "total_price": 285.0,
+        "status": "completed",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-DA3336",
+        "guest": {
+            "first_name": "Hana",
+            "last_name": "Martin",
+            "email": "hana.martin@example.com",
+            "phone": "+1 202 555 0154"
+        },
+        "room_number": 104,
+        "room_type": "Single",
+        "check_in": "2026-12-15",
+        "check_out": "2026-12-17",
+        "guest_count": 1,
+        "price_per_night": 60.0,
+        "total_price": 120.0,
+        "status": "completed",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-B1B97A",
+        "guest": {
+            "first_name": "Noah",
+            "last_name": "Kim",
+            "email": "noah.kim@example.com",
+            "phone": "+1 202 555 0157"
+        },
+        "room_number": 204,
+        "room_type": "Double",
+        "check_in": "2026-12-16",
+        "check_out": "2026-12-17",
+        "guest_count": 2,
+        "price_per_night": 95.0,
+        "total_price": 95.0,
+        "status": "completed",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-F8DB1A",
+        "guest": {
+            "first_name": "Sofia",
+            "last_name": "Garcia",
+            "email": "sofia.garcia@example.com",
+            "phone": "+1 202 555 0101"
+        },
+        "room_number": 103,
+        "room_type": "Single",
+        "check_in": "2026-12-17",
+        "check_out": "2026-12-21",
+        "guest_count": 1,
+        "price_per_night": 67.5,
+        "total_price": 270.0,
+        "status": "checked_in",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-30EC2A",
+        "guest": {
+            "first_name": "Noah",
+            "last_name": "Weber",
+            "email": "noah.weber@example.com",
+            "phone": "+1 202 555 0102"
+        },
+        "room_number": 106,
+        "room_type": "Single",
+        "check_in": "2026-12-18",
+        "check_out": "2026-12-25",
+        "guest_count": 1,
+        "price_per_night": 71.14,
+        "total_price": 498.0,
+        "status": "checked_in",
+        "branch": "japan",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-2C557B",
+        "guest": {
+            "first_name": "Mia",
+            "last_name": "Keller",
+            "email": "mia.keller@example.com",
+            "phone": "+1 202 555 0103"
+        },
+        "room_number": 202,
+        "room_type": "Double",
+        "check_in": "2026-12-18",
+        "check_out": "2026-12-24",
+        "guest_count": 2,
+        "price_per_night": 112.42,
+        "total_price": 674.5,
+        "status": "checked_in",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-F4198D",
+        "guest": {
+            "first_name": "Emma",
+            "last_name": "Costa",
+            "email": "emma.costa@example.com",
+            "phone": "+1 202 555 0104"
+        },
+        "room_number": 203,
+        "room_type": "Double",
+        "check_in": "2026-12-18",
+        "check_out": "2026-12-25",
+        "guest_count": 2,
+        "price_per_night": 112.64,
+        "total_price": 788.5,
+        "status": "checked_in",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-4E4BA4",
+        "guest": {
+            "first_name": "Leo",
+            "last_name": "Martin",
+            "email": "leo.martin@example.com",
+            "phone": "+1 202 555 0105"
+        },
+        "room_number": 205,
+        "room_type": "Double",
+        "check_in": "2026-12-18",
+        "check_out": "2026-12-24",
+        "guest_count": 2,
+        "price_per_night": 112.42,
+        "total_price": 674.5,
+        "status": "checked_in",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-6877C8",
+        "guest": {
+            "first_name": "Ivan",
+            "last_name": "Keller",
+            "email": "ivan.keller@example.com",
+            "phone": "+1 202 555 0109"
+        },
+        "room_number": 303,
+        "room_type": "Family",
+        "check_in": "2026-12-18",
+        "check_out": "2026-12-25",
+        "guest_count": 4,
+        "price_per_night": 177.86,
+        "total_price": 1245.0,
+        "status": "checked_in",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-EFCBB6",
+        "guest": {
+            "first_name": "Ivan",
+            "last_name": "Davis",
+            "email": "ivan.davis@example.com",
+            "phone": "+1 202 555 0100"
+        },
+        "room_number": 101,
+        "room_type": "Single",
+        "check_in": "2026-12-19",
+        "check_out": "2026-12-23",
+        "guest_count": 1,
+        "price_per_night": 71.25,
+        "total_price": 285.0,
+        "status": "checked_in",
+        "branch": "japan",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-B295DE",
+        "guest": {
+            "first_name": "Noah",
+            "last_name": "Garcia",
+            "email": "noah.garcia@example.com",
+            "phone": "+1 202 555 0106"
+        },
+        "room_number": 206,
+        "room_type": "Double",
+        "check_in": "2026-12-19",
+        "check_out": "2026-12-23",
+        "guest_count": 1,
+        "price_per_night": 112.81,
+        "total_price": 451.25,
+        "status": "checked_in",
+        "branch": "japan",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-E2F5D2",
+        "guest": {
+            "first_name": "Emma",
+            "last_name": "Martin",
+            "email": "emma.martin@example.com",
+            "phone": "+1 202 555 0107"
+        },
+        "room_number": 208,
+        "room_type": "Double",
+        "check_in": "2026-12-19",
+        "check_out": "2026-12-22",
+        "guest_count": 1,
+        "price_per_night": 112.42,
+        "total_price": 337.25,
+        "status": "checked_in",
+        "branch": "germany",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-D4CF67",
+        "guest": {
+            "first_name": "Sara",
+            "last_name": "Rossi",
+            "email": "sara.rossi@example.com",
+            "phone": "+1 202 555 0110"
+        },
+        "room_number": 304,
+        "room_type": "Family",
+        "check_in": "2026-12-19",
+        "check_out": "2026-12-22",
+        "guest_count": 2,
+        "price_per_night": 177.5,
+        "total_price": 532.5,
+        "status": "checked_in",
+        "branch": "japan",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-41C473",
+        "guest": {
+            "first_name": "Ada",
+            "last_name": "Kim",
+            "email": "ada.kim@example.com",
+            "phone": "+1 202 555 0108"
+        },
+        "room_number": 301,
+        "room_type": "Family",
+        "check_in": "2026-12-20",
+        "check_out": "2026-12-23",
+        "guest_count": 4,
+        "price_per_night": 180.0,
+        "total_price": 540.0,
+        "status": "checked_in",
+        "branch": "japan",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-501EC1",
+        "guest": {
+            "first_name": "Maya",
+            "last_name": "Davis",
+            "email": "maya.davis@example.com",
+            "phone": "+1 202 555 0111"
+        },
+        "room_number": 401,
+        "room_type": "Suite",
+        "check_in": "2026-12-20",
+        "check_out": "2026-12-24",
+        "guest_count": 2,
+        "price_per_night": 288.0,
+        "total_price": 1152.0,
+        "status": "checked_in",
+        "branch": "japan",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-852EED",
+        "guest": {
+            "first_name": "Emma",
+            "last_name": "Weber",
+            "email": "emma.weber@example.com",
+            "phone": "+1 202 555 0164"
+        },
+        "room_number": 104,
+        "room_type": "Single",
+        "check_in": "2026-12-21",
+        "check_out": "2026-12-23",
+        "guest_count": 1,
+        "price_per_night": 72.0,
+        "total_price": 144.0,
+        "status": "active",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-D9BE57",
+        "guest": {
+            "first_name": "Felix",
+            "last_name": "Silva",
+            "email": "felix.silva@example.com",
+            "phone": "+1 202 555 0170"
+        },
+        "room_number": 102,
+        "room_type": "Single",
+        "check_in": "2026-12-21",
+        "check_out": "2026-12-22",
+        "guest_count": 1,
+        "price_per_night": 72.0,
+        "total_price": 72.0,
+        "status": "active",
+        "branch": "japan",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-C46C82",
+        "guest": {
+            "first_name": "Leo",
+            "last_name": "Weber",
+            "email": "leo.weber@example.com",
+            "phone": "+1 202 555 0177"
+        },
+        "room_number": 201,
+        "room_type": "Double",
+        "check_in": "2026-12-21",
+        "check_out": "2026-12-25",
+        "guest_count": 1,
+        "price_per_night": 114.0,
+        "total_price": 456.0,
+        "status": "active",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-79989F",
+        "guest": {
+            "first_name": "Maya",
+            "last_name": "Morgan",
+            "email": "maya.morgan@example.com",
+            "phone": "+1 202 555 0162"
+        },
+        "room_number": 103,
+        "room_type": "Single",
+        "check_in": "2026-12-23",
+        "check_out": "2026-12-29",
+        "guest_count": 1,
+        "price_per_night": 75.6,
+        "total_price": 453.6,
+        "status": "active",
+        "branch": "bosnia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-FA3341",
+        "guest": {
+            "first_name": "Felix",
+            "last_name": "Bell",
+            "email": "felix.bell@example.com",
+            "phone": "+1 202 555 0169"
+        },
+        "room_number": 302,
+        "room_type": "Family",
+        "check_in": "2026-12-23",
+        "check_out": "2026-12-27",
+        "guest_count": 2,
+        "price_per_night": 193.5,
+        "total_price": 774.0,
+        "status": "active",
+        "branch": "germany",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-A108B9",
+        "guest": {
+            "first_name": "David",
+            "last_name": "Costa",
+            "email": "david.costa@example.com",
+            "phone": "+1 202 555 0173"
+        },
+        "room_number": 206,
+        "room_type": "Double",
+        "check_in": "2026-12-23",
+        "check_out": "2026-12-25",
+        "guest_count": 1,
+        "price_per_night": 114.0,
+        "total_price": 228.0,
+        "status": "active",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-5E86E6",
+        "guest": {
+            "first_name": "Daniel",
+            "last_name": "Keller",
+            "email": "daniel.keller@example.com",
+            "phone": "+1 202 555 0161"
+        },
+        "room_number": 101,
+        "room_type": "Single",
+        "check_in": "2026-12-24",
+        "check_out": "2026-12-30",
+        "guest_count": 1,
+        "price_per_night": 75.6,
+        "total_price": 453.6,
+        "status": "active",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-4F1BCD",
+        "guest": {
+            "first_name": "David",
+            "last_name": "Davis",
+            "email": "david.davis@example.com",
+            "phone": "+1 202 555 0167"
+        },
+        "room_number": 402,
+        "room_type": "Suite",
+        "check_in": "2026-12-24",
+        "check_out": "2026-12-29",
+        "guest_count": 2,
+        "price_per_night": 305.28,
+        "total_price": 1526.4,
+        "status": "active",
+        "branch": "germany",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-255F12",
+        "guest": {
+            "first_name": "Sara",
+            "last_name": "Bell",
+            "email": "sara.bell@example.com",
+            "phone": "+1 202 555 0180"
+        },
+        "room_number": 204,
+        "room_type": "Double",
+        "check_in": "2026-12-24",
+        "check_out": "2026-12-29",
+        "guest_count": 2,
+        "price_per_night": 120.84,
+        "total_price": 604.2,
+        "status": "active",
+        "branch": "bosnia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-87DC5D",
+        "guest": {
+            "first_name": "Max",
+            "last_name": "Weber",
+            "email": "max.weber@example.com",
+            "phone": "+1 202 555 0182"
+        },
+        "room_number": 401,
+        "room_type": "Suite",
+        "check_in": "2026-12-24",
+        "check_out": "2026-12-29",
+        "guest_count": 1,
+        "price_per_night": 305.28,
+        "total_price": 1526.4,
+        "status": "active",
+        "branch": "germany",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-AEE788",
+        "guest": {
+            "first_name": "Noah",
+            "last_name": "Costa",
+            "email": "noah.costa@example.com",
+            "phone": "+1 202 555 0175"
+        },
+        "room_number": 207,
+        "room_type": "Double",
+        "check_in": "2026-12-25",
+        "check_out": "2026-12-31",
+        "guest_count": 1,
+        "price_per_night": 119.7,
+        "total_price": 718.2,
+        "status": "active",
+        "branch": "japan",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-E2746D",
+        "guest": {
+            "first_name": "Mia",
+            "last_name": "Silva",
+            "email": "mia.silva@example.com",
+            "phone": "+1 202 555 0163"
+        },
+        "room_number": 201,
+        "room_type": "Double",
+        "check_in": "2026-12-26",
+        "check_out": "2026-12-29",
+        "guest_count": 2,
+        "price_per_night": 119.7,
+        "total_price": 359.1,
+        "status": "active",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-99D49F",
+        "guest": {
+            "first_name": "Mia",
+            "last_name": "Davis",
+            "email": "mia.davis@example.com",
+            "phone": "+1 202 555 0174"
+        },
+        "room_number": 304,
+        "room_type": "Family",
+        "check_in": "2026-12-26",
+        "check_out": "2027-01-01",
+        "guest_count": 4,
+        "price_per_night": 184.5,
+        "total_price": 1107.0,
+        "status": "active",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-DC5DC6",
+        "guest": {
+            "first_name": "Mia",
+            "last_name": "Weber",
+            "email": "mia.weber@example.com",
+            "phone": "+1 202 555 0165"
+        },
+        "room_number": 206,
+        "room_type": "Double",
+        "check_in": "2026-12-29",
+        "check_out": "2027-01-04",
+        "guest_count": 1,
+        "price_per_night": 119.7,
+        "total_price": 718.2,
+        "status": "active",
+        "branch": "germany",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-8918C1",
+        "guest": {
+            "first_name": "Olivia",
+            "last_name": "Garcia",
+            "email": "olivia.garcia@example.com",
+            "phone": "+1 202 555 0168"
+        },
+        "room_number": 208,
+        "room_type": "Double",
+        "check_in": "2026-12-29",
+        "check_out": "2026-12-31",
+        "guest_count": 2,
+        "price_per_night": 114.0,
+        "total_price": 228.0,
+        "status": "active",
+        "branch": "germany",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-D5BD67",
+        "guest": {
+            "first_name": "Maya",
+            "last_name": "Novak",
+            "email": "maya.novak@example.com",
+            "phone": "+1 202 555 0176"
+        },
+        "room_number": 203,
+        "room_type": "Double",
+        "check_in": "2026-12-29",
+        "check_out": "2027-01-04",
+        "guest_count": 1,
+        "price_per_night": 119.7,
+        "total_price": 718.2,
+        "status": "active",
+        "branch": "japan",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-C0EFD5",
+        "guest": {
+            "first_name": "Max",
+            "last_name": "Bell",
+            "email": "max.bell@example.com",
+            "phone": "+1 202 555 0184"
+        },
+        "room_number": 301,
+        "room_type": "Family",
+        "check_in": "2026-12-29",
+        "check_out": "2027-01-04",
+        "guest_count": 2,
+        "price_per_night": 189.0,
+        "total_price": 1134.0,
+        "status": "active",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-A25345",
+        "guest": {
+            "first_name": "Kai",
+            "last_name": "Martin",
+            "email": "kai.martin@example.com",
+            "phone": "+1 202 555 0166"
+        },
+        "room_number": 302,
+        "room_type": "Family",
+        "check_in": "2026-12-30",
+        "check_out": "2027-01-01",
+        "guest_count": 4,
+        "price_per_night": 180.0,
+        "total_price": 360.0,
+        "status": "active",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-45F5FE",
+        "guest": {
+            "first_name": "Maya",
+            "last_name": "Kim",
+            "email": "maya.kim@example.com",
+            "phone": "+1 202 555 0178"
+        },
+        "room_number": 102,
+        "room_type": "Single",
+        "check_in": "2026-12-30",
+        "check_out": "2027-01-03",
+        "guest_count": 1,
+        "price_per_night": 77.4,
+        "total_price": 309.6,
+        "status": "active",
+        "branch": "japan",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-10DCB8",
+        "guest": {
+            "first_name": "Hana",
+            "last_name": "Rossi",
+            "email": "hana.rossi@example.com",
+            "phone": "+1 202 555 0183"
+        },
+        "room_number": 204,
+        "room_type": "Double",
+        "check_in": "2026-12-30",
+        "check_out": "2026-12-31",
+        "guest_count": 1,
+        "price_per_night": 114.0,
+        "total_price": 114.0,
+        "status": "active",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-621C22",
+        "guest": {
+            "first_name": "Ivan",
+            "last_name": "Novak",
+            "email": "ivan.novak@example.com",
+            "phone": "+1 202 555 0185"
+        },
+        "room_number": 303,
+        "room_type": "Family",
+        "check_in": "2026-12-31",
+        "check_out": "2027-01-01",
+        "guest_count": 3,
+        "price_per_night": 180.0,
+        "total_price": 180.0,
+        "status": "active",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-D587AD",
+        "guest": {
+            "first_name": "Olivia",
+            "last_name": "Novak",
+            "email": "olivia.novak@example.com",
+            "phone": "+1 202 555 0160"
+        },
+        "room_number": 304,
+        "room_type": "Family",
+        "check_in": "2027-01-02",
+        "check_out": "2027-01-04",
+        "guest_count": 4,
+        "price_per_night": 193.5,
+        "total_price": 387.0,
+        "status": "active",
+        "branch": "bosnia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-63F763",
+        "guest": {
+            "first_name": "Lucas",
+            "last_name": "Kim",
+            "email": "lucas.kim@example.com",
+            "phone": "+1 202 555 0171"
+        },
+        "room_number": 205,
+        "room_type": "Double",
+        "check_in": "2027-01-02",
+        "check_out": "2027-01-03",
+        "guest_count": 1,
+        "price_per_night": 131.1,
+        "total_price": 131.1,
+        "status": "active",
+        "branch": "japan",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-BFA9DC",
+        "guest": {
+            "first_name": "Alex",
+            "last_name": "Keller",
+            "email": "alex.keller@example.com",
+            "phone": "+1 202 555 0172"
+        },
+        "room_number": 303,
+        "room_type": "Family",
+        "check_in": "2027-01-02",
+        "check_out": "2027-01-04",
+        "guest_count": 4,
+        "price_per_night": 193.5,
+        "total_price": 387.0,
+        "status": "active",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-EB1156",
+        "guest": {
+            "first_name": "Hana",
+            "last_name": "Silva",
+            "email": "hana.silva@example.com",
+            "phone": "+1 202 555 0179"
+        },
+        "room_number": 302,
+        "room_type": "Family",
+        "check_in": "2027-01-02",
+        "check_out": "2027-01-04",
+        "guest_count": 3,
+        "price_per_night": 193.5,
+        "total_price": 387.0,
+        "status": "active",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-218469",
+        "guest": {
+            "first_name": "Mia",
+            "last_name": "Costa",
+            "email": "mia.costa@example.com",
+            "phone": "+1 202 555 0181"
+        },
+        "room_number": 101,
+        "room_type": "Single",
+        "check_in": "2027-01-02",
+        "check_out": "2027-01-04",
+        "guest_count": 1,
+        "price_per_night": 77.4,
+        "total_price": 154.8,
+        "status": "active",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-FC001D",
+        "guest": {
+            "first_name": "Daniel",
+            "last_name": "Bell",
+            "email": "daniel.bell@example.com",
+            "phone": "+1 202 555 0190"
+        },
+        "room_number": 104,
+        "room_type": "Single",
+        "check_in": "2027-01-04",
+        "check_out": "2027-01-08",
+        "guest_count": 1,
+        "price_per_night": 66.0,
+        "total_price": 264.0,
+        "status": "active",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-AAD9B0",
+        "guest": {
+            "first_name": "Lena",
+            "last_name": "Weber",
+            "email": "lena.weber@example.com",
+            "phone": "+1 202 555 0191"
+        },
+        "room_number": 201,
+        "room_type": "Double",
+        "check_in": "2027-01-05",
+        "check_out": "2027-01-06",
+        "guest_count": 1,
+        "price_per_night": 114.0,
+        "total_price": 114.0,
+        "status": "active",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-7C255E",
+        "guest": {
+            "first_name": "Sara",
+            "last_name": "Morgan",
+            "email": "sara.morgan@example.com",
+            "phone": "+1 202 555 0192"
+        },
+        "room_number": 105,
+        "room_type": "Single",
+        "check_in": "2027-01-05",
+        "check_out": "2027-01-11",
+        "guest_count": 1,
+        "price_per_night": 65.0,
+        "total_price": 390.0,
+        "status": "active",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-75E4A8",
+        "guest": {
+            "first_name": "Daniel",
+            "last_name": "Novak",
+            "email": "daniel.novak@example.com",
+            "phone": "+1 202 555 0197"
+        },
+        "room_number": 208,
+        "room_type": "Double",
+        "check_in": "2027-01-05",
+        "check_out": "2027-01-11",
+        "guest_count": 2,
+        "price_per_night": 102.92,
+        "total_price": 617.5,
+        "status": "active",
+        "branch": "germany",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-6EB17E",
+        "guest": {
+            "first_name": "Hana",
+            "last_name": "Novak",
+            "email": "hana.novak@example.com",
+            "phone": "+1 202 555 0186"
+        },
+        "room_number": 103,
+        "room_type": "Single",
+        "check_in": "2027-01-08",
+        "check_out": "2027-01-12",
+        "guest_count": 1,
+        "price_per_night": 64.5,
+        "total_price": 258.0,
+        "status": "active",
+        "branch": "bosnia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-E05EE9",
+        "guest": {
+            "first_name": "Alex",
+            "last_name": "Morgan",
+            "email": "alex.morgan@example.com",
+            "phone": "+1 202 555 0188"
+        },
+        "room_number": 304,
+        "room_type": "Family",
+        "check_in": "2027-01-10",
+        "check_out": "2027-01-15",
+        "guest_count": 4,
+        "price_per_night": 150.0,
+        "total_price": 750.0,
+        "status": "active",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-9FD408",
+        "guest": {
+            "first_name": "Daniel",
+            "last_name": "Silva",
+            "email": "daniel.silva@example.com",
+            "phone": "+1 202 555 0195"
+        },
+        "room_number": 208,
+        "room_type": "Double",
+        "check_in": "2027-01-12",
+        "check_out": "2027-01-15",
+        "guest_count": 2,
+        "price_per_night": 95.0,
+        "total_price": 285.0,
+        "status": "active",
+        "branch": "turkey",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-DA231B",
+        "guest": {
+            "first_name": "Olivia",
+            "last_name": "Costa",
+            "email": "olivia.costa@example.com",
+            "phone": "+1 202 555 0189"
+        },
+        "room_number": 401,
+        "room_type": "Suite",
+        "check_in": "2027-01-15",
+        "check_out": "2027-01-18",
+        "guest_count": 3,
+        "price_per_night": 264.0,
+        "total_price": 792.0,
+        "status": "active",
+        "branch": "russia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-79626B",
+        "guest": {
+            "first_name": "Lena",
+            "last_name": "Silva",
+            "email": "lena.silva@example.com",
+            "phone": "+1 202 555 0193"
+        },
+        "room_number": 102,
+        "room_type": "Single",
+        "check_in": "2027-01-22",
+        "check_out": "2027-01-24",
+        "guest_count": 1,
+        "price_per_night": 69.0,
+        "total_price": 138.0,
+        "status": "active",
+        "branch": "bosnia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-74DEBA",
+        "guest": {
+            "first_name": "Hana",
+            "last_name": "Morgan",
+            "email": "hana.morgan@example.com",
+            "phone": "+1 202 555 0198"
+        },
+        "room_number": 202,
+        "room_type": "Double",
+        "check_in": "2027-01-26",
+        "check_out": "2027-01-30",
+        "guest_count": 2,
+        "price_per_night": 98.56,
+        "total_price": 394.25,
+        "status": "active",
+        "branch": "bosnia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-6F794B",
+        "guest": {
+            "first_name": "Lena",
+            "last_name": "Kim",
+            "email": "lena.kim@example.com",
+            "phone": "+1 202 555 0187"
+        },
+        "room_number": 105,
+        "room_type": "Single",
+        "check_in": "2027-01-28",
+        "check_out": "2027-01-29",
+        "guest_count": 1,
+        "price_per_night": 60.0,
+        "total_price": 60.0,
+        "status": "active",
+        "branch": "japan",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-09D0E0",
+        "guest": {
+            "first_name": "Lucas",
+            "last_name": "Keller",
+            "email": "lucas.keller@example.com",
+            "phone": "+1 202 555 0194"
+        },
+        "room_number": 202,
+        "room_type": "Double",
+        "check_in": "2027-01-31",
+        "check_out": "2027-02-03",
+        "guest_count": 1,
+        "price_per_night": 88.67,
+        "total_price": 266.0,
+        "status": "active",
+        "branch": "bosnia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
+    },
+    {
+        "number": "LH-503F64",
+        "guest": {
+            "first_name": "Lucas",
+            "last_name": "Novak",
+            "email": "lucas.novak@example.com",
+            "phone": "+1 202 555 0196"
+        },
+        "room_number": 303,
+        "room_type": "Family",
+        "check_in": "2027-02-01",
+        "check_out": "2027-02-05",
+        "guest_count": 3,
+        "price_per_night": 135.0,
+        "total_price": 540.0,
+        "status": "active",
+        "branch": "bosnia",
+        "payment_method": "Credit/Debit Card",
+        "payment_status": "Paid"
     }
 ]
