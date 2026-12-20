@@ -32,6 +32,10 @@ class HotelSystem:
     def check_login(self, username, password):
         return username.strip() == ADMIN_USERNAME and password.strip() == ADMIN_PASSWORD_HASH
 
+    def data_version(self):
+        # changes whenever rooms or reservations were saved, so screens know when to reload
+        return self.storage.last_modified()
+
     @staticmethod
     def validate_guest_details(full_name: str, email: str, phone: str):
         clean_name = " ".join(full_name.strip().split())

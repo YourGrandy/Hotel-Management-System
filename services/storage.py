@@ -32,6 +32,14 @@ class Storage:
     def load_branches(self) -> list:
         return self.load_list(BRANCHES_FILE, key="branches")
 
+    def last_modified(self) -> tuple:
+        """Modification times of the rooms and reservations files: they change after every save,
+        also when another program (the API, a second window) wrote the file."""
+        return tuple(
+            filepath.stat().st_mtime_ns if filepath.exists() else 0
+            for filepath in (self.rooms_file, self.reservations_file)
+        )
+
     def load_reviews(self) -> list:
         return self.load_list(REVIEWS_FILE, key="reviews")
 
