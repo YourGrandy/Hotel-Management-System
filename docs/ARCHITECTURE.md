@@ -58,7 +58,12 @@ project/
 │ ├── widgets.py
 │ └── ...
 ├── services/
-│ ├── hotel_system.py
+│ ├── hotel_system.py (facade)
+│ ├── initialization.py
+│ ├── reservation_manager.py, room_manager.py, guest_manager.py
+│ ├── availability.py, pricing.py, analytics.py
+│ ├── reviews.py, support.py, authentication.py
+│ ├── storage.py, validators.py
 │ └── ...
 ├── models/
 │ └── ...
@@ -115,6 +120,17 @@ Must not:
 - Duplicate existing service functionality.
 - Contain unrelated business rules.
 
+### gui/app.py
+
+Navigation of the desktop window. `App` holds the window (`root`), the
+`HotelSystem` facade (`app.hotel`), the shown page, its name and the Jarvis
+overlay. `App.show(name)` switches pages (`PAGES`), `App.refresh_current_page()`
+rebuilds the page after a language/currency change.
+
+Pages are created as `Page(root, app)`: they navigate with `self.app.show(...)`
+and get data through `self.hotel = app.hotel`. Admin sections and dialogs
+receive only the facade.
+
 ### gui/theme.py
 
 Single source of truth for visual tokens.
@@ -139,12 +155,35 @@ Services must not depend on GUI components.
 
 ### services/hotel_system.py
 
-Central hotel-related service module.
+`HotelSystem` is a Facade: the single entry point of the service layer for
+the FastAPI server, the desktop GUI and Jarvis. It contains no business rules;
+each method passes the call to the responsible service. It also keeps the
+desktop admin login flag (`isAdmin`). It must not import `gui/`.
 
-Inspect its existing classes and methods before extending it.
+The services behind it (one responsibility each):
 
-Do not duplicate existing functionality or invent methods
-that have not been implemented.
+| Module | Class / functions | Responsibility |
+|---|---|---|
+| `initialization.py` | `create_services()` | Creates `Storage` and all services and connects them |
+| `room_manager.py` | `RoomManager` | Rooms (CRUD) and branches |
+| `reservation_manager.py` | `ReservationManager` | Loading, search, create/update/cancel, check-in/out |
+| `availability.py` | `AvailabilityService`, `is_room_free()` | Free/busy rooms, daily status, occupancy calendar |
+| `guest_manager.py` | `GuestManager` | Guest history (CRM) built from reservations |
+| `pricing.py` | functions | Seasonal/weekend stay price |
+| `analytics.py` | `AnalyticsService`, `calculate_analytics()` | Occupancy, dashboard statistics, analytics report |
+| `reviews.py` | `ReviewService` | Guest reviews and average rating |
+| `support.py` | `SupportService` | Support tickets |
+| `authentication.py` | `check_login()` | Admin credentials |
+| `validators.py` | functions | Guest name/email/phone checks, date parsing |
+| `storage.py` | `Storage` | Reading and writing the JSON files |
+
+A service receives only the services it needs in its constructor.
+`ReservationManager` uses the plain function `is_room_free()` instead of
+`AvailabilityService`, because `AvailabilityService` itself loads reservations
+through `ReservationManager` (this avoids a circular dependency).
+
+New functionality goes into the responsible service; add a delegating method
+to `HotelSystem` only when the API, GUI or Jarvis needs it.
 
 ### models/
 
