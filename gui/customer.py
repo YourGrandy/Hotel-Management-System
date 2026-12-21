@@ -741,13 +741,42 @@ class CustomerPanel(ctk.CTkFrame):
         canvas.create_image(0, 0, image=self._hero_image, anchor="nw")
 
         left = 56 * scale
-        text(canvas, left, 64 * scale, f"LOFTHOUSE   ·   {branch.country.upper()}", pixel_size(self, theme.TEXT_SMALL),
+        is_tr = i18n.get_lang() == "tr"
+        country_tr = {
+            "russia": "Rusya",
+            "germany": "Almanya",
+            "bosnia": "Bosna-Hersek",
+            "bosnia and herzegovina": "Bosna-Hersek",
+            "bosnia & herzegovina": "Bosna-Hersek",
+            "japan": "Japonya",
+            "turkey": "Türkiye",
+            "türkiye": "Türkiye",
+        }
+        country_display = (
+            country_tr.get(branch.country.strip().lower(), branch.country)
+            if is_tr
+            else branch.country
+        )
+        country_upper = (
+            country_display.replace("i", "İ").replace("ı", "I").upper()
+            if is_tr
+            else country_display.upper()
+        )
+        currency = i18n.get_currency() or branch.currency
+
+        if is_tr:
+            hero_heading = f"Şehrin Kalbinde Konaklayın\n{branch.city} Sizi Bekliyor"
+            hero_subtitle = f"Tarihlerinizi seçin, boş oda bulun ve bir dakikada rezervasyon yapın. Fiyatlar: {currency}."
+        else:
+            hero_heading = f"Enjoy Your Stay in\nthe Heart of {branch.city}"
+            hero_subtitle = f"Choose your dates, find a free room and book it in a minute. Prices in {currency}."
+
+        text(canvas, left, 64 * scale, f"LOFTHOUSE   ·   {country_upper}", pixel_size(self, theme.TEXT_SMALL),
              color=theme.GOLD, anchor="w", weight="bold")
-        heading = text(canvas, left, 84 * scale, f"Enjoy Your Stay in\nthe Heart of {branch.city}",
+        heading = text(canvas, left, 84 * scale, hero_heading,
                        pixel_size(self, theme.TEXT_HERO), serif=True, anchor="nw")
         heading_bottom = canvas.bbox(heading)[3]
-        text(canvas, left, heading_bottom + 14 * scale,
-             f"Choose your dates, find a free room and book it in a minute. Prices in {branch.currency}.",
+        text(canvas, left, heading_bottom + 14 * scale, hero_subtitle,
              pixel_size(self, theme.TEXT_LEAD), color=theme.MUTED, anchor="nw")
 
         # booking bar: four fields and a round search button
@@ -759,9 +788,8 @@ class CustomerPanel(ctk.CTkFrame):
         }
         canvas.create_image(bar_x1 - padding, (bar_y0 + bar_y1) / 2, image=self._search_images["normal"],
                             anchor="e", tags="search")
-
         fields = [
-            (i18n.t("booking_location"), self.location_menu, branch.country),
+            (i18n.t("booking_location"), self.location_menu, country_display),
             (i18n.t("booking_checkin"), self.checkin_entry, i18n.t("booking_checkin_hint")),
             (i18n.t("booking_checkout"), self.checkout_entry, i18n.t("booking_checkout_hint")),
             (i18n.t("booking_guests"), self.guests_menu, i18n.t("booking_guests_hint")),

@@ -1,0 +1,170 @@
+[
+    {
+        "id": "REV-5B873B",
+        "guest_name": "Jusuf",
+        "rating": 5,
+        "comment": "perfect, the workers are very polite and usefull",
+        "branch": "bosnia",
+        "created_at": "2026-12-21 16:12"
+    },
+    {
+        "id": "REV-A14C2E",
+        "guest_name": "Amira Hadžić",
+        "rating": 5,
+        "comment": "Wonderful stay in Sarajevo. The room was spotless and the QR check-in took less than a minute.",
+        "branch": "bosnia",
+        "created_at": "2026-12-19 14:25"
+    },
+    {
+        "id": "REV-7D9F10",
+        "guest_name": "Mirza Kovačević",
+        "rating": 4,
+        "comment": "Great location and very comfortable beds. Breakfast could have a few more warm options.",
+        "branch": "bosnia",
+        "created_at": "2026-12-14 09:40"
+    },
+    {
+        "id": "REV-3E82B4",
+        "guest_name": "Haris Begić",
+        "rating": 5,
+        "comment": "Fast Wi-Fi and a quiet workspace, ideal for remote work. Will definitely come back.",
+        "branch": "bosnia",
+        "created_at": "2026-12-06 19:12"
+    },
+    {
+        "id": "REV-C60A51",
+        "guest_name": "Lejla Spahić",
+        "rating": 4,
+        "comment": "Cozy boutique atmosphere and super helpful reception staff.",
+        "branch": "bosnia",
+        "created_at": "2026-11-28 11:05"
+    },
+    {
+        "id": "REV-91B3D7",
+        "guest_name": "Emre Yılmaz",
+        "rating": 5,
+        "comment": "Loved the Istanbul branch. Smooth booking process and the room looked just like the photos.",
+        "branch": "turkey",
+        "created_at": "2026-12-20 18:30"
+    },
+    {
+        "id": "REV-4F26E8",
+        "guest_name": "Zeynep Kaya",
+        "rating": 4,
+        "comment": "Clean modern room and friendly team. Parking was easy to find right by the hotel.",
+        "branch": "turkey",
+        "created_at": "2026-12-16 10:15"
+    },
+    {
+        "id": "REV-D83C05",
+        "guest_name": "Mert Demir",
+        "rating": 5,
+        "comment": "PDF receipt and QR code made everything effortless. Breakfast buffet was delicious.",
+        "branch": "turkey",
+        "created_at": "2026-12-09 21:48"
+    },
+    {
+        "id": "REV-2A74F9",
+        "guest_name": "Elif Arslan",
+        "rating": 3,
+        "comment": "Room itself was nice and tidy, though check-in took a bit longer during peak hours.",
+        "branch": "turkey",
+        "created_at": "2026-11-30 13:22"
+    },
+    {
+        "id": "REV-B56E12",
+        "guest_name": "Lukas Weber",
+        "rating": 5,
+        "comment": "Stylish hotel in Berlin with super fast internet and very quiet rooms at night.",
+        "branch": "germany",
+        "created_at": "2026-12-18 16:50"
+    },
+    {
+        "id": "REV-68C9A3",
+        "guest_name": "Hannah Müller",
+        "rating": 4,
+        "comment": "Loved the double room layout and clean bathroom. Friendly 24/7 reception team.",
+        "branch": "germany",
+        "created_at": "2026-12-12 08:55"
+    },
+    {
+        "id": "REV-E04D7B",
+        "guest_name": "Jonas Becker",
+        "rating": 5,
+        "comment": "Best boutique stay I had in Berlin this year. Great value for the weekend.",
+        "branch": "germany",
+        "created_at": "2026-12-03 17:04"
+    },
+    {
+        "id": "REV-17F8C6",
+        "guest_name": "Sophia Fischer",
+        "rating": 4,
+        "comment": "Easy to reach by transit and spotless housekeeping every day.",
+        "branch": "germany",
+        "created_at": "2026-11-25 12:38"
+    },
+    {
+        "id": "REV-8A2B9E",
+        "guest_name": "Dmitri Volkov",
+        "rating": 5,
+        "comment": "Beautiful suite overlooking Saint Petersburg. Warm hospitality from start to finish.",
+        "branch": "russia",
+        "created_at": "2026-12-19 20:10"
+    },
+    {
+        "id": "REV-53D14C",
+        "guest_name": "Anna Sokolova",
+        "rating": 4,
+        "comment": "Very comfortable family room with plenty of space for luggage. Breakfast was fresh.",
+        "branch": "russia",
+        "created_at": "2026-12-11 15:02"
+    },
+    {
+        "id": "REV-F29A60",
+        "guest_name": "Maxim Petrov",
+        "rating": 5,
+        "comment": "Excellent heating during the cold December nights and top-notch room service.",
+        "branch": "russia",
+        "created_at": "2026-12-04 10:44"
+    },
+    {
+        "id": "REV-0C67E3",
+        "guest_name": "Elena Morozova",
+        "rating": 3,
+        "comment": "Good location and polite staff, but the lighting in the single room felt a little dim.",
+        "branch": "russia",
+        "created_at": "2026-11-27 18:17"
+    },
+    {
+        "id": "REV-74E5B8",
+        "guest_name": "Kenji Takahashi",
+        "rating": 5,
+        "comment": "Amazing coastal stay in Okinawa. Waking up to the ocean breeze was unforgettable.",
+        "branch": "japan",
+        "created_at": "2026-12-21 11:20"
+    },
+    {
+        "id": "REV-29A0D4",
+        "guest_name": "Yui Sato",
+        "rating": 5,
+        "comment": "Impeccably clean room and super kind staff. Everything was seamless from booking to checkout.",
+        "branch": "japan",
+        "created_at": "2026-12-15 14:09"
+    },
+    {
+        "id": "REV-B81F36",
+        "guest_name": "Haruto Watanabe",
+        "rating": 4,
+        "comment": "Peaceful vibe and close to the sea. Great spot for a short getaway.",
+        "branch": "japan",
+        "created_at": "2026-12-07 09:33"
+    },
+    {
+        "id": "REV-4D52C1",
+        "guest_name": "Sakura Suzuki",
+        "rating": 5,
+        "comment": "We came for our anniversary and loved every minute. Quiet rooms and fast airport transfer.",
+        "branch": "japan",
+        "created_at": "2026-11-29 17:45"
+    }
+]

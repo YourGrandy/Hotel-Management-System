@@ -1,0 +1,101 @@
+[
+    {
+        "id": "SUP-5D9A52",
+        "guest_name": "Jusuf Masic",
+        "contact": "5521422005",
+        "subject": "Support (Saint Petersburg)",
+        "message": "Can we make a deal if i bring 30 persons in your branch in Sarajevo",
+        "status": "resolved",
+        "created_at": "2026-12-21 22:49"
+    },
+    {
+        "id": "SUP-8B41C7",
+        "guest_name": "Emir Selimović",
+        "contact": "emir.selimovic@example.com",
+        "subject": "Support (Istanbul)",
+        "message": "My flight lands after midnight on December 24. Can I still do a late check-in with the QR code?",
+        "status": "open",
+        "created_at": "2026-12-21 20:15"
+    },
+    {
+        "id": "SUP-2E90D3",
+        "guest_name": "Hana Yamada",
+        "contact": "hana.yamada@example.com",
+        "subject": "Support (Okinawa)",
+        "message": "Could you arrange an airport transfer for two guests and three large suitcases on December 26?",
+        "status": "open",
+        "created_at": "2026-12-21 15:42"
+    },
+    {
+        "id": "SUP-F73A18",
+        "guest_name": "Markus Hoffman",
+        "contact": "+49 30 5550 1842",
+        "subject": "Support (Berlin)",
+        "message": "I need an updated invoice showing our company tax ID for last weekend's stay.",
+        "status": "open",
+        "created_at": "2026-12-20 19:08"
+    },
+    {
+        "id": "SUP-4C65E1",
+        "guest_name": "Amina Kadić",
+        "contact": "amina.kadic@example.com",
+        "subject": "Support (Sarajevo)",
+        "message": "Are small dogs under 10 kg allowed in the Double room, and is there an extra cleaning fee?",
+        "status": "resolved",
+        "created_at": "2026-12-19 11:34"
+    },
+    {
+        "id": "SUP-6D38B2",
+        "guest_name": "Deniz Aydın",
+        "contact": "+90 555 014 2839",
+        "subject": "Support (Istanbul)",
+        "message": "Do you offer gluten-free options at the buffet breakfast between 07:30 and 10:30?",
+        "status": "resolved",
+        "created_at": "2026-12-17 16:20"
+    },
+    {
+        "id": "SUP-9E25A6",
+        "guest_name": "Olga Ivanova",
+        "contact": "olga.ivanova@example.com",
+        "subject": "Support (Saint Petersburg)",
+        "message": "The Wi-Fi signal in room #304 keeps dropping during video calls. Could someone check the router?",
+        "status": "resolved",
+        "created_at": "2026-12-15 08:51"
+    },
+    {
+        "id": "SUP-1F74C9",
+        "guest_name": "Julia Schneider",
+        "contact": "julia.schneider@example.com",
+        "subject": "Support (Berlin)",
+        "message": "I think I left my laptop charger in room #202 after checkout yesterday. Has housekeeping found it?",
+        "status": "resolved",
+        "created_at": "2026-12-12 21:05"
+    },
+    {
+        "id": "SUP-C419E7",
+        "guest_name": "Takumi Mori",
+        "contact": "+81 98 555 0194",
+        "subject": "Support (Okinawa)",
+        "message": "Is it possible to add an extra baby crib to our Family room reservation?",
+        "status": "resolved",
+        "created_at": "2026-12-09 13:17"
+    },
+    {
+        "id": "SUP-A912F4",
+        "guest_name": "Tarik Hodžić",
+        "contact": "tarik.hodzic@example.com",
+        "subject": "Support (Sarajevo)",
+        "message": "Can I extend my checkout from 12:00 to 15:00 on Sunday?",
+        "status": "resolved",
+        "created_at": "2026-12-05 10:44"
+    },
+    {
+        "id": "SUP-3B80D5",
+        "guest_name": "Ivan Sokolov",
+        "contact": "+7 812 555 0137",
+        "subject": "Support (Saint Petersburg)",
+        "message": "Where is the entrance to the private parking lot near the Fontanka branch?",
+        "status": "resolved",
+        "created_at": "2026-11-29 14:30"
+    }
+]

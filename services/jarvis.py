@@ -836,7 +836,7 @@ class JarvisAssistant:
             day1, m_name = int(single_m.group(1)), single_m.group(2)
             try:
                 d1 = datetime.date(today.year, MONTHS_TR[m_name], day1)
-                nights_m = re.search(r"\b(\d+)\s*(?:gece|gün|gun|night)\b", q)
+                nights_m = re.search(r"\b(\d+)\s*(?:gece|gün|gun|nights?)\b", q)
                 nights = max(1, int(nights_m.group(1))) if nights_m else 1
                 return d1, d1 + datetime.timedelta(days=nights), True
             except ValueError:
@@ -850,10 +850,13 @@ class JarvisAssistant:
         elif "öbür gün" in q or "obur gun" in q:
             start = today + datetime.timedelta(days=2)
             explicit = True
+        elif "next week" in q or "gelecek hafta" in q or "haftaya" in q:
+            start = today + datetime.timedelta(days=7)
+            explicit = True
         elif "bugün" in q or "bugun" in q or "today" in q:
             explicit = True
 
-        nights_m = re.search(r"\b(\d+)\s*(?:gece|gün|gun|night)\b", q)
+        nights_m = re.search(r"\b(\d+)\s*(?:gece|gün|gun|nights?)\b", q)
         nights = max(1, int(nights_m.group(1))) if nights_m else 1
         if nights_m:
             explicit = True
@@ -865,7 +868,13 @@ class JarvisAssistant:
             return max(1, min(10, int(m.group(1)))), True
         if any(k in q for k in ("my family", "with my family", "family of four")):
             return 4, True
-        if any(k in q for k in ("with my partner", "with my wife", "with my husband", "couple")):
+        if any(
+            k in q
+            for k in (
+                "with my partner", "with my wife", "with my husband",
+                "my partner", "my wife", "my husband", "anniversary", "couple",
+            )
+        ):
             return 2, True
         if any(k in q for k in ("by myself", "alone", "just me")):
             return 1, True
@@ -894,6 +903,11 @@ class JarvisAssistant:
         for bid, words in BRANCH_KEYWORDS.items():
             if any(w in q for w in words):
                 return bid
+        if re.search(
+            r"\b(?:sea|beach|beachfront|coast|coastal|ocean|seaside|deniz|sahil|plaj)\b",
+            q,
+        ):
+            return "japan"
         return None
 
     def _extract_budget(self, q: str) -> float | None:
@@ -994,18 +1008,165 @@ class JarvisAssistant:
 
     def _jarvis_system_instruction(self, user_text: str) -> str:
         language = "Turkish" if i18n.get_lang() == "tr" else "English"
+        today = datetime.date.today()
+        branch_ids = ", ".join(b.id for b in self.hotel.load_branches()) or "none"
         return (
             "You are Jarvis, the conversational assistant for the LoftHouse hotel app. "
             f"Reply briefly, naturally, and helpfully in {language}. "
+            f"Today's date is {today.isoformat()} ({DAYS_EN[today.weekday()]}). "
             "Do not use Markdown formatting; respond in plain text without bold or italics. "
-            "Do not claim to perform bookings or change hotel data; local commands handle those actions. "
+            "Do not finalize payments or claim a booking is already completed; instead, when the user "
+            "wants to book/reserve a room (even with typos or voice recognition errors), say you are "
+            "opening the booking form and append ONE single-line tag at the very end:\n"
+            '[[ACTION:{"start_booking":{"branch_id":"<id>","checkin":"YYYY-MM-DD",'
+            '"checkout":"YYYY-MM-DD","guests":2,"room_type":null,"room_id":null}}]]\n'
+            "Only append [[ACTION:...]] when the user clearly intends to start a booking or switch branch "
+            f'([[ACTION:{{"set_branch":"<id>"}}]]). Valid branch_id values: {branch_ids}. '
+            "For room_type use only single, double, family, suite, or null. "
             "For hotel facts, use only the live data below; never invent branches, rooms, "
-            "availability, prices, or policies. If a requested location or feature is not "
-            "listed, say so and suggest the nearest listed branch only when its proximity "
-            "can be determined from the provided locations; do not guess.\n\n"
+            "availability, prices, or policies. If a requested location or feature is not listed, "
+            "pick or suggest the nearest listed branch based only on the provided locations.\n\n"
             "Live hotel data:\n"
             f"{self._build_live_hotel_context(user_text)}"
         )
+
+    def _resolve_ai_reply(self, reply: str) -> tuple[str, str | None, dict | None]:
+        match = re.search(r"\[\[ACTION:\s*(\{.*\})\s*\]\]", reply, re.DOTALL)
+        if not match:
+            return reply, None, None
+
+        clean_text = (reply[:match.start()] + reply[match.end():]).strip()
+
+        # Oznaku skidamo i iz historije da je model ne ponovi na sljedećoj poruci
+        with self._gemini_lock:
+            if (
+                self._gemini_history
+                and isinstance(self._gemini_history[-1], dict)
+                and self._gemini_history[-1].get("role") == "model"
+            ):
+                self._gemini_history[-1] = {
+                    "role": "model",
+                    "parts": [{"text": clean_text or "Done."}],
+                }
+
+        try:
+            payload = json.loads(match.group(1))
+        except json.JSONDecodeError:
+            logger.warning("Ignoring malformed Jarvis AI action tag.")
+            return clean_text, None, None
+
+        if not isinstance(payload, dict):
+            return clean_text, None, None
+
+        valid_ids = {b.id for b in self.hotel.load_branches()}
+
+        if "set_branch" in payload:
+            bid = str(payload["set_branch"]).lower().strip()
+            if bid in valid_ids:
+                tb = self.hotel.get_branch(bid)
+                fallback_msg = (
+                    f"Switching to the LoftHouse {tb.city} branch."
+                    if i18n.get_lang() == "en"
+                    else f"LoftHouse {tb.city} şubesine geçiyorum."
+                )
+                return clean_text or fallback_msg, None, {"set_branch": bid}
+            return clean_text, None, None
+
+        booking = payload.get("start_booking")
+        if not isinstance(booking, dict):
+            return clean_text, None, None
+
+        current = self._current_branch()
+        branch_id = str(
+            booking.get("branch_id") or (current.id if current else DEFAULT_BRANCH_ID)
+        ).lower().strip()
+        if branch_id not in valid_ids:
+            branch_id = current.id if current else DEFAULT_BRANCH_ID
+        target_branch = self.hotel.get_branch(branch_id)
+
+        today = datetime.date.today()
+        try:
+            check_in = datetime.date.fromisoformat(str(booking.get("checkin", "")))
+        except ValueError:
+            check_in = today
+        try:
+            check_out = datetime.date.fromisoformat(str(booking.get("checkout", "")))
+        except ValueError:
+            check_out = check_in + datetime.timedelta(days=1)
+        if check_in < today:
+            check_in = today
+        if check_out <= check_in:
+            check_out = check_in + datetime.timedelta(days=1)
+
+        try:
+            guests = max(1, min(10, int(booking.get("guests") or 1)))
+        except (TypeError, ValueError):
+            guests = 1
+
+        wanted_id = booking.get("room_id")
+        room_type = str(booking.get("room_type") or "").lower().strip() or None
+
+        selected = None
+        if wanted_id is not None:
+            free_rooms = [
+                r
+                for r, free in self.hotel.get_rooms_with_availability(
+                    check_in, check_out, branch_id
+                )
+                if free
+            ]
+            selected = next((r for r in free_rooms if str(r.id) == str(wanted_id)), None)
+            if selected is not None:
+                guests = min(guests, selected.capacity)
+        else:
+            avail = self.hotel.get_available_rooms(guests, check_in, check_out, branch_id)
+            if room_type:
+                selected = next((r for r in avail if r.name.lower() == room_type), None)
+            selected = selected or (avail[0] if avail else None)
+
+        if selected is None:
+            msg = (
+                f"No rooms are available in LoftHouse {target_branch.city} "
+                f"from {check_in.isoformat()} to {check_out.isoformat()} for {guests} guests."
+                if i18n.get_lang() == "en"
+                else f"LoftHouse {target_branch.city} şubesinde {check_in.isoformat()} → {check_out.isoformat()} "
+                     f"tarihlerinde {guests} kişi için boş oda bulunamadı."
+            )
+            return msg, None, None
+
+        quote = self.hotel.calculate_stay_price(selected.price, check_in, check_out)
+        self.context.update({
+            "last_room_type": selected.name.lower(),
+            "last_guests": guests,
+            "last_checkin": check_in,
+            "last_checkout": check_out,
+            "last_room_id": selected.id,
+        })
+        room_name = i18n.translate(TYPE_LABELS_TR.get(selected.name.lower(), selected.name))
+        summary = (
+            f"LoftHouse {target_branch.city} — {room_name} #{selected.id}: "
+            f"{check_in.isoformat()} → {check_out.isoformat()} "
+            f"({quote['nights']} nights, {guests} guests, {self._fmt(quote['total'], target_branch)})."
+            if i18n.get_lang() == "en"
+            else f"LoftHouse {target_branch.city} — Oda #{selected.id} ({room_name}): "
+                 f"{check_in.isoformat()} → {check_out.isoformat()} "
+                 f"({quote['nights']} gece, {guests} kişi, {self._fmt(quote['total'], target_branch)})."
+        )
+        display = f"{clean_text}\n{summary}".strip()
+        speech = (
+            f"Opening the booking form for room {selected.id}."
+            if i18n.get_lang() == "en"
+            else f"Oda {selected.id} için rezervasyon penceresini açıyorum."
+        )
+        return display, speech, {
+            "start_booking": {
+                "room_id": selected.id,
+                "checkin": check_in.isoformat(),
+                "checkout": check_out.isoformat(),
+                "guests": guests,
+                "branch_id": branch_id,
+            }
+        }
 
     def _gemini_response(self, user_text: str) -> str | None:
         api_key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -1307,7 +1468,7 @@ class JarvisAssistant:
             if use_gemini:
                 reply = self._gemini_response(raw)
                 if reply:
-                    return self._reply(reply)
+                    return self._reply(*self._resolve_ai_reply(reply))
             return self._reply(
                 "I didn't quite understand. Try asking about rooms, availability, bookings, branches, directions, or help."
             )
@@ -1412,8 +1573,15 @@ class JarvisAssistant:
                 {"map_action": {"type": "world"}},
             )
 
-        if mentioned_branch_id and any(
-            word in q for word in ("switch", "go to", "change to", "open", "select", "show")
+        if (
+            mentioned_branch_id
+            and not re.search(
+                r"\b(?:book(?:s|ed|ing)?|reserv(?:e|es|ed|ing|ation|ations)|rent(?:s|ed|ing)?)\b",
+                q,
+            )
+            and any(
+                word in q for word in ("switch", "go to", "change to", "open", "select", "show")
+            )
         ):
             target = self.hotel.get_branch(mentioned_branch_id)
             return self._reply(
@@ -1422,7 +1590,7 @@ class JarvisAssistant:
                 {"set_branch": mentioned_branch_id},
             )
 
-        if any(k in q for k in ("customer panel", "search rooms", "book a room")):
+        if q == "book a room" or any(k in q for k in ("customer panel", "search rooms")):
             return self._reply("Opening the customer panel.", "Opening the customer panel.", {"navigate": "customer"})
         if any(k in q for k in ("admin panel", "administration", "admin login")):
             destination = "admin" if self._is_admin() else "login"
@@ -1536,8 +1704,8 @@ class JarvisAssistant:
         room_number = re.search(r"(?<!\d)([1-9]\d{2})(?!\d)", q)
         booking_intent = any(
             word in q for word in (
-                "book", "reserve", "make a reservation", "rent a room",
-                "i want a room", "stay at",
+                "book", "reserve", "reserving", "make a reservation",
+                "rent a room", "renting a room", "i want a room", "stay at",
             )
         )
 
@@ -1710,13 +1878,18 @@ class JarvisAssistant:
         if use_gemini:
             reply = self._gemini_response(raw)
             if reply:
-                return self._reply(reply)
+                return self._reply(*self._resolve_ai_reply(reply))
         return self._reply(
             "I didn't quite understand. Try asking about rooms, availability, bookings, branches, directions, or help."
         )
 
     @staticmethod
     def _is_natural_english_request(query: str) -> bool:
+        if re.search(
+            r"\b(?:book(?:s|ing)?|reserv(?:e|es|ing)|make a reservation|rent(?:s|ing)? a room)\b",
+            query,
+        ):
+            return False
         if re.search(
             r"\b(?:wife|husband|spouse|partner|children|kids|family|beach|coast|"
             r"warmer|quiet|romantic|sea view)\b|near (?:the )?(?:sea|beach|coast)",
@@ -1736,8 +1909,6 @@ class JarvisAssistant:
 
         if re.search(r"\b(?:help me|suggest me|recommend me)\b", query):
             return True
-        if re.search(r"\b(?:book|reserve|make a reservation|rent a room)\b", query):
-            return False
         return len(query.split()) >= 7
 
     def respond_background(self, user_text: str) -> tuple[str | None, dict | None]:
@@ -2458,7 +2629,7 @@ class JarvisAssistant:
         if use_gemini:
             reply = self._gemini_response(raw)
             if reply:
-                return self._reply(reply)
+                return self._reply(*self._resolve_ai_reply(reply))
         return self._reply(
             "Şunları deneyebilirsiniz: 'Rezerve et', 'Oda 202 kirala', 'T4 şubesine geç', 'Ailemle geliyorum oda öner', 'Haritayı yakınlaştır' veya 'Yardım'.",
             "Bunu tam anlayamadım, sorabileceğiniz örnekleri ekranda paylaştım.",
