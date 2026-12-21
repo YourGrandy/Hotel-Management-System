@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LoftHouse — Otel Sistemi, Hata Yakalama &amp; Jarvis AI</title>
+
+<style>
+/* ===========================================
+   THEME — gui/theme.py & lofthotel-presentation.html
+   ile birebir aynı tasarım token'ları
+   =========================================== */
+:root {
+    --gold: #D4C17F;
+    --charcoal: #242B33;
+    --slate: #2D343C;
+    --white: #FFFFFF;
+    --soft: #E7E7E7;
+    --muted: #BEBEBE;
+    --line: rgba(255,255,255,0.14);
+
+    --app-bg: #252B33;          /* theme.BG */
+    --app-panel: #2E343D;       /* theme.PANEL */
+    --app-field: #4E535C;       /* theme.FIELD */
+    --app-gold: #D4C07F;        /* theme.GOLD */
+    --app-gold-hover: #BFAA66;  /* theme.GOLD_HOVER */
+    --app-white: #FFFFFF;       /* theme.WHITE */
+    --app-muted: #AEB4BD;       /* theme.MUTED */
+    --app-red: #B4544C;         /* theme.RED */
+    --app-green: #4ADE80;
+    --app-heading: Georgia, serif;
+    --app-body: Arial, sans-serif;
+
+    --display: 'Playfair Display', Georgia, 'Times New Roman', serif;
+    --body: 'Raleway', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+    --mono: 'Roboto Mono', 'SF Mono', Menlo, Consolas, monospace;
+
+    --stage-bg: #161b20;
+    --slide-bg: var(--charcoal);
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* ===========================================
+   FIXED 16:9 STAGE (1920×1080)
+   =========================================== */
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: var(--stage-bg, #000); }
+.deck-viewport { position: fixed; inset: 0; overflow: hidden; background: var(--stage-bg, #000); }
+.deck-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 0 0; background: var(--slide-bg, #fff); }
+.slide { position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: hidden; display: block; visibility: hidden; opacity: 0; pointer-events: none; background: var(--slide-bg, #fff); }
+.slide.active, .slide.visible { visibility: visible; opacity: 1; pointer-events: auto; z-index: 1; }
+img, video, canvas, svg { max-width: 100%; max-height: 100%; }
+@media print {
+    html, body { width: 1920px; height: auto; overflow: visible; background: #fff; }
+    .deck-viewport { position: static; overflow: visible; background: #fff; }
+    .deck-stage { position: static; width: auto; height: auto; transform: none !important; background: none; }
+    .slide { position: relative; display: block !important; visibility: visible !important; opacity: 1 !important; pointer-events: auto !important; width: 1920px; height: 1080px; break-after: page; page-break-after: always; }
+    .slide:last-child { break-after: auto; page-break-after: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.2s !important; }
+}
+
+/* ===========================================
+   SLIDE BASE + WATERMARK + CHROME
+   =========================================== */
+.slide { font-family: var(--body); color: var(--white); font-size: 26px; line-height: 1.5; transition: opacity .5s ease, visibility .5s; }
+.slide::before {
+    content: attr(data-n); position: absolute; right: 70px; bottom: -150px;
+    font-family: var(--display); font-weight: 700; font-size: 620px; line-height: 1;
+    color: #fff; opacity: .03; pointer-events: none; z-index: 0;
+}
+.slide > * { position: absolute; z-index: 1; }
+
+.chrome { left: 120px; right: 120px; top: 44px; display: flex; justify-content: space-between; align-items: center; z-index: 5; }
+.wm { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.wm .name { font-family: var(--display); font-size: 36px; }
+.wm .name b { color: var(--gold); }
+.wm .sub { font-size: 12px; letter-spacing: .38em; margin-top: 8px; padding-left: .38em; }
+.nav { display: flex; gap: 44px; font-size: 19px; letter-spacing: .05em; }
+.nav span { opacity: .68; }
+.nav span.on { color: var(--gold); opacity: 1; font-weight: 600; }
+.pager { right: 120px; bottom: 44px; font-size: 18px; letter-spacing: .2em; color: var(--muted); }
+.pager b { color: var(--gold); }
+
+/* Typography */
+.eyebrow { font-size: 18px; font-weight: 700; letter-spacing: .3em; text-transform: uppercase; color: var(--gold); }
+h2 { font-family: var(--display); font-weight: 700; font-size: 68px; line-height: 1.08; color: var(--gold); }
+.title-block { left: 120px; top: 144px; right: 120px; }
+.title-block .eyebrow { margin-bottom: 12px; }
+.mono { font-family: var(--mono); }
+
+/* Code block */
+.code { background: #1d2329; border: 1px solid var(--line); padding: 22px 26px; font-family: var(--mono); font-size: 18.5px; line-height: 1.58; white-space: pre; color: var(--soft); }
+.code .k { color: var(--gold); } .code .c { color: #7d8790; } .code .s { color: #a8c7a0; } .code .f { color: #fff; font-weight: 500; }
+
+/* ===========================================
+   ANIMATIONS
+   =========================================== */
+.reveal { opacity: 0; transform: translateY(26px); transition: opacity .8s var(--ease), transform .8s var(--ease); }
+.slide.visible .reveal { opacity: 1; transform: none; }
+.reveal[data-d="1"]{transition-delay:.1s}.reveal[data-d="2"]{transition-delay:.2s}.reveal[data-d="3"]{transition-delay:.3s}
+.reveal[data-d="4"]{transition-delay:.4s}.reveal[data-d="5"]{transition-delay:.5s}.reveal[data-d="6"]{transition-delay:.6s}
+.reveal[data-d="7"]{transition-delay:.7s}.reveal[data-d="8"]{transition-delay:.8s}.reveal[data-d="9"]{transition-delay:.9s}
+.reveal[data-d="10"]{transition-delay:1s}.reveal[data-d="11"]{transition-delay:1.1s}
+.zoom { transform: scale(1.08); transition: transform 6s ease-out; }
+.slide.visible .zoom { transform: scale(1); }
+
+/* ===========================================
+   SLIDE 1 — COVER
+   =========================================== */
+.s1-bg { inset: 0; background: url('img/welcome-bg.jpg') center / cover; }
+.s1-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(36,43,51,.58) 0%, rgba(36,43,51,.84) 55%, #242B33 100%); }
+.s1-center { left: 0; right: 0; top: 245px; text-align: center; }
+.s1-center .big { font-family: var(--display); font-size: 190px; line-height: 1; }
+.s1-center .big b { color: var(--gold); }
+.s1-center .sub { font-size: 25px; letter-spacing: .42em; margin-top: 26px; padding-left: .42em; }
+.s1-chips { left: 0; right: 0; top: 695px; display: flex; justify-content: center; gap: 20px; }
+.s1-chips span { border: 1px solid rgba(212,193,127,.6); color: var(--gold); padding: 10px 26px; font-size: 21px; letter-spacing: .07em; background: rgba(36,43,51,.55); }
+.s1-foot { left: 0; right: 0; bottom: 86px; text-align: center; font-size: 21px; letter-spacing: .22em; color: var(--muted); }
+
+/* ===========================================
+   SLIDE 2 — OTELİN KENDİSİ & 5 ŞUBE
+   =========================================== */
+.hotel-lead { left: 120px; right: 120px; top: 288px; font-size: 26px; color: var(--soft); max-width: 1460px; line-height: 1.5; }
+.branches-grid { left: 120px; right: 120px; top: 388px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 22px; }
+.br-card { background: var(--slate); border-top: 3px solid var(--gold); padding: 26px 24px 24px; height: 345px; display: flex; flex-direction: column; position: relative; }
+.br-card.hl { background: linear-gradient(180deg, rgba(212,193,127,.14) 0%, var(--slate) 55%); border: 1px solid rgba(212,193,127,.5); border-top: 3px solid var(--gold); }
+.br-card .cur { position: absolute; right: 20px; top: 22px; font-family: var(--mono); font-size: 16px; color: var(--gold); border: 1px solid rgba(212,193,127,.45); padding: 3px 9px; }
+.br-card .country { font-size: 16px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.br-card h3 { font-family: var(--display); font-size: 32px; color: var(--white); line-height: 1.15; margin-bottom: 14px; }
+.br-card p { font-size: 18px; color: var(--soft); line-height: 1.48; }
+.br-card .coord { margin-top: auto; font-family: var(--mono); font-size: 15px; color: var(--muted); padding-top: 12px; border-top: 1px solid var(--line); }
+.hotel-pillars { left: 120px; right: 120px; top: 775px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
+.hp { background: rgba(255,255,255,.04); border: 1px solid var(--line); padding: 22px 24px; }
+.hp b { display: block; color: var(--gold); font-size: 22px; margin-bottom: 6px; }
+.hp span { font-size: 18px; color: var(--soft); }
+
+/* ===========================================
+   SLIDE 3 — ODALAR & DİNAMİK FİYATLANDIRMA
+   =========================================== */
+.rooms { left: 120px; right: 120px; top: 300px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; }
+.room { position: relative; height: 485px; overflow: hidden; border: 1px solid var(--line); }
+.room .img { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.room::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(36,43,51,0) 25%, rgba(36,43,51,.95) 100%); }
+.room .count { position: absolute; top: 22px; right: 22px; z-index: 2; background: rgba(36,43,51,.88); color: var(--gold); font-size: 19px; padding: 6px 14px; font-weight: 700; }
+.room .info { position: absolute; left: 30px; right: 26px; bottom: 28px; z-index: 2; }
+.room h3 { font-size: 32px; font-weight: 700; }
+.room .spec { display: flex; gap: 20px; font-size: 19px; color: var(--soft); margin-top: 6px; }
+.room .price { font-family: var(--display); color: var(--gold); font-size: 42px; margin-top: 8px; }
+.room .price small { font-family: var(--body); font-size: 18px; color: var(--muted); }
+.pricing-strip { left: 120px; right: 120px; top: 822px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
+.pr-box { background: var(--slate); border-left: 4px solid var(--gold); padding: 18px 22px; }
+.pr-box small { display: block; font-size: 15px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.pr-box b { font-family: var(--display); font-size: 30px; color: var(--gold); margin-right: 8px; }
+.pr-box span { font-size: 18px; color: var(--soft); }
+
+/* ===========================================
+   SLIDE 4 — MÜŞTERİ & YÖNETİCİ DENEYİMİ
+   =========================================== */
+.exp-grid { left: 120px; right: 120px; top: 300px; display: grid; grid-template-columns: 1fr 1fr; gap: 36px; }
+.exp-col { background: var(--slate); border-top: 3px solid var(--gold); padding: 34px 36px; height: 520px; display: flex; flex-direction: column; }
+.exp-col .tag { font-family: var(--mono); font-size: 16px; color: var(--gold); letter-spacing: .12em; margin-bottom: 8px; }
+.exp-col h3 { font-family: var(--display); font-size: 38px; color: var(--white); margin-bottom: 22px; }
+.exp-list { list-style: none; display: flex; flex-direction: column; gap: 14px; }
+.exp-list li { display: grid; grid-template-columns: 36px 1fr; align-items: baseline; font-size: 21px; color: var(--soft); padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.exp-list li:last-child { border-bottom: 0; }
+.exp-list i { font-style: normal; font-family: var(--display); color: var(--gold); font-size: 22px; }
+.exp-list b { color: var(--white); }
+.sync-bar { left: 120px; right: 120px; top: 856px; background: #1d2329; border: 1px solid rgba(212,193,127,.45); padding: 22px 32px; display: flex; justify-content: space-between; align-items: center; }
+.sync-bar .left { font-size: 22px; color: var(--soft); }
+.sync-bar .left b { color: var(--gold); }
+.sync-bar .pills { display: flex; gap: 14px; }
+.sync-bar .pills span { font-family: var(--mono); font-size: 17px; border: 1px solid var(--line); padding: 7px 14px; color: var(--gold); background: var(--slate); }
+
+/* ===========================================
+   SLIDE 5 — GENEL MİMARİ (NEYİ NASIL YAPTIK?)
+   =========================================== */
+.layers { left: 120px; top: 300px; width: 960px; }
+.layer { display: grid; grid-template-columns: 270px 1fr; align-items: center; background: var(--slate); padding: 21px 28px; border-left: 4px solid var(--gold); }
+.layer b { font-family: var(--mono); font-size: 26px; color: var(--gold); font-weight: 500; }
+.layer .r { font-size: 23px; }
+.layer .r small { display: block; font-family: var(--mono); font-size: 16px; color: var(--muted); margin-top: 4px; }
+.layer-arrow { text-align: center; color: var(--gold); font-size: 26px; line-height: 1; padding: 6px 0; width: 270px; }
+.arch-right { left: 1140px; top: 300px; width: 660px; display: flex; flex-direction: column; gap: 20px; }
+.arch-card { background: var(--slate); border: 1px solid var(--line); padding: 24px 28px; }
+.arch-card b { display: block; color: var(--gold); font-size: 24px; margin-bottom: 8px; }
+.arch-card p { font-size: 20px; color: var(--soft); line-height: 1.48; }
+.arch-card code { font-family: var(--mono); font-size: 17px; color: var(--gold); }
+
+/* ===========================================
+   SLIDE 6 — ÖNEMLİ HATA YAKALAMA NOKTALARI (ÖZ)
+   =========================================== */
+.guards-grid { left: 120px; right: 120px; top: 298px; display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+.guard { background: var(--slate); border-left: 4px solid var(--gold); padding: 26px 30px; height: 296px; display: flex; flex-direction: column; }
+.guard .head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.guard h3 { font-family: var(--display); font-size: 32px; color: var(--white); }
+.guard .loc { font-family: var(--mono); font-size: 16px; color: var(--gold); }
+.guard p { font-size: 20px; color: var(--soft); line-height: 1.45; margin-bottom: 14px; }
+.guard pre { margin-top: auto; background: #1d2329; border: 1px solid var(--line); padding: 13px 16px; font-family: var(--mono); font-size: 16.5px; line-height: 1.5; color: var(--soft); white-space: pre; }
+.guard pre .k { color: var(--gold); } .guard pre .s { color: #a8c7a0; } .guard pre .c { color: #7d8790; }
+
+/* ===========================================
+   SLIDE 7 — JARVIS AI: GENEL BAKIŞ & ARAYÜZ
+   =========================================== */
+.j-feats { left: 120px; top: 302px; width: 920px; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.jf { background: var(--slate); border-top: 3px solid var(--gold); padding: 24px 26px; height: 290px; display: flex; flex-direction: column; }
+.jf .num { font-family: var(--display); font-size: 34px; color: var(--gold); line-height: 1; margin-bottom: 10px; }
+.jf h3 { font-size: 25px; color: var(--white); margin-bottom: 10px; }
+.jf p { font-size: 19px; color: var(--soft); line-height: 1.48; }
+.jf .meta { margin-top: auto; font-family: var(--mono); font-size: 15.5px; color: var(--muted); }
+
+/* Jarvis Widget Mockup (gui/jarvis_widget.py ile birebir) */
+.j-mock { left: 1100px; top: 288px; width: 700px; background: var(--app-bg); border: 2px solid var(--app-gold); box-shadow: 0 36px 80px rgba(0,0,0,.5); font-family: var(--app-body); }
+.j-mock .j-hd { background: var(--app-panel); padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); }
+.j-mock .j-hd b { font-family: var(--app-heading); color: var(--app-gold); font-size: 24px; letter-spacing: .08em; display: block; }
+.j-mock .j-hd small { color: var(--app-green); font-size: 14px; }
+.j-mock .j-btns { display: flex; gap: 8px; }
+.j-mock .j-btns span { background: var(--app-field); color: var(--app-white); font-size: 14px; padding: 6px 12px; }
+.j-mock .j-quick { padding: 12px 16px 6px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.j-mock .j-quick span { border: 1px solid var(--app-gold); color: var(--app-gold); background: var(--app-panel); text-align: center; padding: 7px 6px; font-size: 14px; font-weight: 700; }
+.j-mock .j-chat { margin: 8px 16px 12px; background: var(--app-panel); padding: 16px; display: flex; flex-direction: column; gap: 12px; min-height: 310px; }
+.bub { padding: 12px 15px; font-size: 16.5px; line-height: 1.45; max-width: 86%; color: var(--app-white); }
+.bub.u { align-self: flex-end; background: var(--app-field); border: 1px solid var(--app-gold); }
+.bub.a { align-self: flex-start; background: var(--app-bg); border: 1px solid #3C434F; }
+.j-mock .j-in { padding: 0 16px 16px; display: flex; gap: 8px; }
+.j-mock .j-in .fld { flex: 1; background: var(--app-field); border: 1px solid var(--app-gold); padding: 11px 14px; font-size: 16px; color: var(--app-muted); }
+.j-mock .j-in .mic { border: 1px solid var(--app-gold); background: var(--app-panel); color: var(--app-gold); padding: 11px 16px; font-size: 15px; font-weight: 700; }
+.j-mock .j-in .snd { background: var(--app-gold); color: var(--app-bg); padding: 11px 18px; font-size: 15px; font-weight: 700; }
+.j-fab-row { left: 1100px; top: 904px; width: 700px; display: flex; justify-content: space-between; align-items: center; font-size: 18px; color: var(--muted); }
+.j-fab-row .fabs { display: flex; gap: 10px; }
+.j-fab-row .f1 { border: 2px solid var(--app-gold); background: var(--app-panel); color: var(--app-gold); padding: 8px 14px; font-family: var(--app-body); font-size: 15px; font-weight: 700; }
+.j-fab-row .f2 { background: var(--app-gold); color: var(--app-bg); padding: 8px 24px; font-family: var(--app-heading); font-size: 16px; font-weight: 700; }
+
+/* ===========================================
+   SLIDE 8 — JARVIS BEYNİ: HİBRİT NLU + 3 KATMANLI LLM
+   =========================================== */
+.brain-cols { left: 120px; right: 120px; top: 298px; display: grid; grid-template-columns: 1fr 1fr; gap: 34px; }
+.brain-box { background: var(--slate); border-top: 3px solid var(--gold); padding: 30px 32px; height: 525px; display: flex; flex-direction: column; }
+.brain-box .ey { font-family: var(--mono); font-size: 16px; color: var(--gold); letter-spacing: .1em; margin-bottom: 6px; }
+.brain-box h3 { font-family: var(--display); font-size: 36px; color: var(--white); margin-bottom: 16px; }
+.brain-box p { font-size: 20px; color: var(--soft); margin-bottom: 16px; line-height: 1.48; }
+.tier-list { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
+.tier { background: #1d2329; border-left: 4px solid var(--gold); padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; }
+.tier b { font-family: var(--mono); font-size: 19px; color: var(--white); }
+.tier span { font-size: 17px; color: var(--muted); }
+.tier.dim { border-left-color: rgba(212,193,127,.45); }
+.brain-foot { left: 120px; right: 120px; top: 856px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+.bf { background: #1d2329; border: 1px solid var(--line); padding: 18px 24px; font-size: 19px; color: var(--soft); }
+.bf b { color: var(--gold); display: block; font-size: 20px; margin-bottom: 4px; }
+
+/* ===========================================
+   SLIDE 9 — JARVIS NASIL DUYUYOR? (MİKROFON & STT)
+   =========================================== */
+.hear-top { left: 120px; right: 120px; top: 300px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.plat-card { background: var(--slate); border-left: 4px solid var(--gold); padding: 26px 30px; }
+.plat-card .badge { font-family: var(--mono); font-size: 16px; color: var(--gold); margin-bottom: 6px; display: block; }
+.plat-card h3 { font-family: var(--display); font-size: 34px; margin-bottom: 10px; }
+.plat-card p { font-size: 20px; color: var(--soft); line-height: 1.48; }
+.hear-bot { left: 120px; right: 120px; top: 560px; display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 28px; }
+.hear-steps { display: flex; flex-direction: column; gap: 14px; }
+.hs { background: var(--slate); padding: 18px 24px; display: grid; grid-template-columns: 54px 1fr; align-items: center; border: 1px solid var(--line); }
+.hs i { font-style: normal; font-family: var(--display); font-size: 30px; color: var(--gold); }
+.hs b { display: block; font-size: 22px; color: var(--white); }
+.hs span { font-size: 18px; color: var(--muted); }
+
+/* ===========================================
+   SLIDE 10 — JARVIS NASIL KONUŞUYOR? (TTS & YANKI KORUMASI)
+   =========================================== */
+.tts-tiers { left: 120px; top: 300px; width: 920px; display: flex; flex-direction: column; gap: 18px; }
+.tts-card { background: var(--slate); border-left: 4px solid var(--gold); padding: 22px 28px; }
+.tts-card .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.tts-card h3 { font-family: var(--display); font-size: 31px; color: var(--white); }
+.tts-card .tag { font-family: var(--mono); font-size: 16px; color: var(--gold); }
+.tts-card p { font-size: 19.5px; color: var(--soft); line-height: 1.46; }
+.tts-right { left: 1100px; top: 300px; width: 700px; display: flex; flex-direction: column; gap: 20px; }
+.echo-box { background: #1d2329; border: 1px solid rgba(212,193,127,.45); padding: 24px 28px; }
+.echo-box h4 { font-family: var(--display); color: var(--gold); font-size: 30px; margin-bottom: 12px; }
+.echo-box ul { list-style: none; display: flex; flex-direction: column; gap: 11px; }
+.echo-box li { font-size: 19.5px; color: var(--soft); padding-left: 26px; position: relative; }
+.echo-box li::before { content: "→"; position: absolute; left: 0; color: var(--gold); font-weight: 700; }
+.echo-box code { font-family: var(--mono); font-size: 17px; color: var(--gold); }
+
+/* ===========================================
+   SLIDE 11 — UÇTAN UCA CANLI AKIŞ
+   =========================================== */
+.e2e-quote { left: 120px; right: 120px; top: 294px; background: linear-gradient(90deg, rgba(212,193,127,.16), rgba(45,52,60,.8)); border-left: 5px solid var(--gold); padding: 22px 32px; display: flex; justify-content: space-between; align-items: center; }
+.e2e-quote b { font-family: var(--display); font-size: 34px; color: var(--white); }
+.e2e-quote span { font-family: var(--mono); font-size: 18px; color: var(--gold); }
+.e2e-steps { left: 120px; right: 120px; top: 422px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 20px; }
+.e2e-card { background: var(--slate); border-top: 3px solid var(--gold); padding: 24px 22px; height: 390px; display: flex; flex-direction: column; position: relative; }
+.e2e-card .st { font-family: var(--display); font-size: 44px; color: var(--gold); line-height: 1; margin-bottom: 14px; }
+.e2e-card h3 { font-size: 24px; color: var(--white); margin-bottom: 10px; line-height: 1.25; }
+.e2e-card p { font-size: 18.5px; color: var(--soft); line-height: 1.48; }
+.e2e-card .fn { margin-top: auto; font-family: var(--mono); font-size: 15px; color: var(--gold); padding-top: 12px; border-top: 1px solid var(--line); }
+.e2e-foot { left: 120px; right: 120px; top: 852px; display: flex; justify-content: space-between; align-items: center; background: #1d2329; border: 1px solid var(--line); padding: 20px 30px; font-size: 21px; color: var(--soft); }
+.e2e-foot b { color: var(--gold); }
+
+/* ===========================================
+   SLIDE 12 — KAPANIŞ + LAUNCH BUTTON
+   =========================================== */
+.s14-bg { inset: 0; background: url('img/welcome-bg.jpg') center / cover; }
+.s14-bg::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, rgba(36,43,51,.7) 0%, rgba(36,43,51,.95) 70%); }
+.thanks { left: 0; right: 0; top: 250px; text-align: center; }
+.thanks .ty { font-family: var(--display); color: var(--gold); font-size: 150px; line-height: 1; }
+.thanks .q { font-size: 42px; margin-top: 22px; }
+
+/* ===========================================
+   PROGRESS BAR + INLINE EDITING
+   =========================================== */
+.progress { position: fixed; left: 0; bottom: 0; height: 4px; background: #D4C17F; z-index: 1000; transition: width .5s var(--ease); }
+.edit-hotzone { position: fixed; top: 0; left: 0; width: 80px; height: 80px; z-index: 10000; cursor: pointer; }
+.edit-toggle { position: fixed; top: 16px; left: 16px; z-index: 10001; width: 48px; height: 48px; border: 1px solid #D4C17F; background: #242B33; color: #D4C17F; font-size: 22px; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .3s ease; }
+.edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
+.edit-toggle.active { background: #D4C17F; color: #242B33; }
+body.editing [contenteditable="true"] { outline: 2px dashed rgba(212,193,127,.7); outline-offset: 4px; cursor: text; }
+
+/* ===========================================
+   LAUNCH BUTTON + SPARKS (birebir aynı)
+   =========================================== */
+.launch { left: 760px; top: 640px; width: 400px; height: 92px; }
+.launch-btn {
+    position: relative; z-index: 2; width: 100%; height: 100%;
+    border: 0; border-radius: 8px; cursor: pointer;
+    background: var(--app-gold); color: var(--app-bg);
+    font-family: var(--app-body); font-weight: 700; font-size: 26px; letter-spacing: .08em;
+    animation: launch-pulse 1.6s ease-out infinite;
+    transition: background .2s ease, transform .25s var(--ease);
+}
+.launch-btn:hover { background: var(--app-gold-hover); transform: scale(1.04); }
+.launch-btn:active { transform: scale(.98); }
+@keyframes launch-pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(212,192,127,.7); }
+    75%  { box-shadow: 0 0 0 40px rgba(212,192,127,0); }
+    100% { box-shadow: 0 0 0 0 rgba(212,192,127,0); }
+}
+.launch .spark {
+    position: absolute; left: 50%; top: 50%; z-index: 1; pointer-events: none;
+    width: 18px; height: 3px; margin-top: -1.5px; border-radius: 3px;
+    background: linear-gradient(90deg, transparent, var(--c)); opacity: 0;
+    animation: spark-fly 1.6s cubic-bezier(.15,.7,.3,1) infinite;
+    animation-delay: var(--delay);
+}
+@keyframes spark-fly {
+    0%   { transform: rotate(var(--a)) translateX(40px); opacity: 0; }
+    15%  { opacity: 1; }
+    100% { transform: rotate(var(--a)) translateX(var(--dist)) scaleX(.3); opacity: 0; }
+}
+.launch-hint { left: 0; right: 0; top: 770px; text-align: center; font-family: var(--app-body); font-size: 19px; color: var(--app-muted); letter-spacing: .06em; }
+
+/* ===========================================
+   COUNTDOWN OVERLAY — 5 → 0 PULSE (birebir aynı)
+   =========================================== */
+.countdown {
+    position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; overflow: hidden;
+    background: radial-gradient(circle at center, var(--app-panel) 0%, var(--app-bg) 60%);
+    opacity: 0; visibility: hidden; transition: opacity .4s ease, visibility .4s;
+}
+.countdown.on { opacity: 1; visibility: visible; }
+.countdown .core {
+    position: absolute; width: 36vmin; height: 36vmin; border-radius: 50%;
+    background: var(--app-bg); border: 2px solid var(--app-gold);
+    display: grid; place-items: center;
+}
+.countdown .core.beat { animation: beat 1s ease-out; }
+@keyframes beat {
+    0% { transform: scale(1); } 15% { transform: scale(1.1); } 35% { transform: scale(.97); } 100% { transform: scale(1); }
+}
+.countdown .num {
+    grid-area: 1 / 1; font-family: var(--app-heading); font-weight: bold; font-size: 22vmin; line-height: 1;
+    color: var(--app-gold); animation: num-in .5s var(--ease) both;
+}
+.countdown .num.out { animation: num-out .3s ease-in forwards; }
+@keyframes num-in { from { transform: scale(1.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes num-out { to { transform: scale(.6); opacity: 0; } }
+.countdown .wave {
+    position: absolute; width: 36vmin; height: 36vmin; border-radius: 50%;
+    border: 2px solid var(--app-gold); pointer-events: none;
+    animation: wave 1.4s cubic-bezier(.2,.6,.3,1) forwards; animation-delay: var(--delay);
+    opacity: 0;
+}
+@keyframes wave { 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(var(--to)); opacity: 0; } }
+.countdown .caption {
+    position: absolute; bottom: 12vh; font-family: var(--app-body); font-weight: bold;
+    font-size: 2.2vmin; letter-spacing: .35em; text-transform: uppercase; color: var(--app-white);
+}
+.countdown .hint { position: absolute; bottom: 7vh; font-family: var(--app-body); font-size: 1.6vmin; color: var(--app-muted); letter-spacing: .1em; }
+</style>
+</head>
+<body>
+
+<div class="edit-hotzone"></div>
+<button class="edit-toggle" id="editToggle" title="Düzenle (E)">✎</button>
+
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+<!-- =========================================
+     SLIDE 1 — KAPAK
+     ========================================= -->
+<section class="slide active visible" data-n="I" aria-label="Kapak">
+    <div class="s1-bg zoom"></div>
+    <div class="s1-center">
+        <div class="big reveal" data-d="1">Loft<b>House</b></div>
+        <div class="sub reveal" data-d="3">OTEL YÖNETİM SİSTEMİ &amp; JARVIS AI</div>
+    </div>
+    <div class="s1-chips reveal" data-d="5">
+        <span>5 Uluslararası Şube</span>
+        <span>Dinamik Fiyatlandırma</span>
+        <span>Hata Kalkanları</span>
+        <span>Jarvis Sesli AI</span>
+    </div>
+    <div class="s1-foot reveal" data-d="7">OTEL · MİMARİ · HATA YAKALAMA · JARVIS AI</div>
+</section>
+
+<!-- =========================================
+     SLIDE 2 — OTELİN KENDİSİ & 5 ŞUBE
+     ========================================= -->
+<section class="slide" data-n="II" aria-label="LoftHouse Otel">
+    <div class="chrome">
+        <div class="wm"><span class="name">Loft<b>House</b></span><span class="sub">BOUTIQUE HOTEL</span></div>
+        <nav class="nav"><span class="on">Otel</span><span>Nasıl Yaptık</span><span>Hata Yakalama</span><span>Jarvis AI</span></nav>
+    </div>
+    <div class="title-block">
+        <div class="eyebrow reveal" data-d="1">Otelimiz</div>
+        <h2 class="reveal" data-d="2">5 ülkede modern butik otel zinciri</h2>
+    </div>
+    <p class="hotel-lead reveal" data-d="3">LoftHouse, her şubesinde yerel para birimi, canlı harita seçimi, QR kodlu hızlı giriş ve 7/24 sesli asistan sunan çok şubeli bir konaklama sistemidir.</p>
+    <div class="branches-grid">
+        <div class="br-card hl reveal" data-d="4">
+            <span class="cur">TRY ₺</span>
+            <div class="country">Türkiye</div>
+            <h3>İstanbul</h3>
+            <p>Marmara Üni. RTE Külliyesi T4 Binası, Maltepe</p>
+            <div class="coord">40.95° N · 29.13° E</div>
+        </div>
+        <div class="br-card reveal" data-d="5">
+            <span class="cur">EUR €</span>
+            <div class="country">Almanya</div>
+            <h3>Berlin</h3>
+            <p>Friedrichstraße 112, Merkez</p>
+            <div class="coord">52.52° N · 13.40° E</div>
+        </div>
+        <div class="br-card reveal" data-d="6">
+            <span class="cur">RUB ₽</span>
+            <div class="country">Rusya</div>
+            <h3>St. Petersburg</h3>
+            <p>10-15 Fontanka Embankment</p>
+            <div class="coord">59.94° N · 30.31° E</div>
+        </div>
+        <div class="br-card reveal" data-d="7">
+            <span class="cur">BAM KM</span>
+            <div class="country">Bosna Hersek</div>
+            <h3>Saraybosna</h3>
+            <p>Ferhadija 15, Tarihi Merkez</p>
+            <div class="coord">43.86° N · 18.41° E</div>
+        </div>
+        <div class="br-card reveal" data-d="8">
+            <span class="cur">JPY ¥</span>
+            <div class="country">Japonya</div>
+            <h3>Okinawa</h3>
+            <p>Kokusai-dori 1-2-3, Naha</p>
+            <div class="coord">26.21° N · 127.68° E</div>
+        </div>
+    </div>
+    <div class="hotel-pillars">
+        <div class="hp reveal" data-d="9"><b>TR / EN Çift Dil</b><span>Tek tıkla tüm arayüz ve fişler çevrilir</span></div>
+        <div class="hp reveal" data-d="9"><b>Canlı Google Maps</b><span>Şube odaklı yakınlaştırma ve yol tarifi</span></div>
+        <div class="hp reveal" data-d="10"><b>PDF Fiş &amp; QR Kod</b><span>Rezervasyon sonrası anında resepsiyon QR'ı</span></div>
+        <div class="hp reveal" data-d="10"><b>Yorum &amp; 7/24 Destek</b><span>1–5 yıldız değerlendirme ve destek talepleri</span></div>
+    </div>
+    <div class="pager"><b>02</b> / 12</div>
+</section>
+
+<!-- =========================================
+     SLIDE 3 — ODALAR & DİNAMİK FİYATLANDIRMA
+     ========================================= -->
+<section class="slide" data-n="III" aria-label="Odalar ve Fiyatlandırma">
+    <div class="chrome">
+        <div class="wm"><span class="name">Loft<b>House</b></span><span class="sub">BOUTIQUE HOTEL</span></div>
+        <nav class="nav"><span class="on">Otel</span><span>Nasıl Yaptık</span><span>Hata Yakalama</span><span>Jarvis AI</span></nav>
+    </div>
+    <div class="title-block">
+        <div class="eyebrow reveal" data-d="1">Konaklama &amp; Fiyat Motoru</div>
+        <h2 class="reveal" data-d="2">Her şubede 4 kategori, 20 oda</h2>
+    </div>
+    <div class="rooms">
+        <div class="room reveal" data-d="3"><div class="img" style="background-image:url('img/rooms/single.jpg')"></div><span class="count">× 6</span>
+            <div class="info"><h3>Tek Kişilik</h3><div class="spec"><span>1 kişi</span><span>Oda 101–106</span></div><div class="price">$60 <small>/ baz gece</small></div></div></div>
+        <div class="room reveal" data-d="4"><div class="img" style="background-image:url('img/rooms/double.jpg')"></div><span class="count">× 8</span>
+            <div class="info"><h3>Çift Kişilik</h3><div class="spec"><span>2 kişi</span><span>Oda 201–208</span></div><div class="price">$95 <small>/ baz gece</small></div></div></div>
+        <div class="room reveal" data-d="5"><div class="img" style="background-image:url('img/rooms/family.jpg')"></div><span class="count">× 4</span>
+            <div class="info"><h3>Aile Odası</h3><div class="spec"><span>4 kişi</span><span>Oda 301–304</span></div><div class="price">$150 <small>/ baz gece</small></div></div></div>
+        <div class="room reveal" data-d="6"><div class="img" style="background-image:url('img/rooms/suite.jpg')"></div><span class="count">× 2</span>
+            <div class="info"><h3>Suit</h3><div class="spec"><span>3 kişi</span><span>Oda 401–402</span></div><div class="price">$240 <small>/ baz gece</small></div></div></div>
+    </div>
+    <div class="pricing-strip">
+        <div class="pr-box reveal" data-d="7"><small>Hafta Sonu (Cum–Cmt)</small><b>+%15</b><span>dinamik artış</span></div>
+        <div class="pr-box reveal" data-d="8"><small>Yüksek Sezon (Yaz / Yılbaşı)</small><b>+%20</b><span>talep çarpanı</span></div>
+        <div class="pr-box reveal" data-d="9"><small>Düşük Sezon (Kasım / Şubat)</small><b>-%10</b><span>erken fırsat</span></div>
+        <div class="pr-box reveal" data-d="10"><small>Çoklu Para Birimi</small><b>TRY · EUR</b><span>RUB · BAM · JPY</span></div>
+    </div>
+    <div class="pager"><b>03</b> / 12</div>
+</section>
+
+<!-- =========================================
+     SLIDE 4 — MÜŞTERİ & YÖNETİCİ DENEYİMİ
+     ========================================= -->
+<section class="slide" data-n="IV" aria-label="Müşteri ve Yönetici Deneyimi">
+    <div class="chrome">
+        <div class="wm"><span class="name">Loft<b>House</b></span><span class="sub">BOUTIQUE HOTEL</span></div>
+        <nav class="nav"><span class="on">Otel</span><span>Nasıl Yaptık</span><span>Hata Yakalama</span><span>Jarvis AI</span></nav>
+    </div>
+    <div class="title-block">
+        <div class="eyebrow reveal" data-d="1">Kullanıcı Deneyimi</div>
+        <h2 class="reveal" data-d="2">Müşteri ve yönetici için eksiksiz akış</h2>
+    </div>
+    <div class="exp-grid">
+        <div class="exp-col reveal" data-d="3">
+            <span class="tag">MÜŞTERİ PANELİ</span>
+            <h3>Keşfet, öde, QR ile giriş yap</h3>
+            <ul class="exp-list">
+                <li><i>01</i><div><b>Harita &amp; Şube Seçimi:</b> 5 şube arasında geçiş, uydu görünümü ve yol tarifi</div></li>
+                <li><i>02</i><div><b>Müsaitlik &amp; Fiyat Hesabı:</b> Gece bazlı dinamik fiyat dökümüyle oda seçimi</div></li>
+                <li><i>03</i><div><b>Güvenli Ödeme &amp; Fiş:</b> Anında <span class="mono">LH-XXXXXX</span> kodu, PDF makbuz ve QR kod</div></li>
+                <li><i>04</i><div><b>Self-Servis Yönetim:</b> Kod/e-posta ile tarih değiştirme, iptal, yorum ve destek</div></li>
+            </ul>
+        </div>
+        <div class="exp-col reveal" data-d="5">
+            <span class="tag">YÖNETİCİ PANELİ</span>
+            <h3>Operasyonu tek ekrandan yönet</h3>
+            <ul class="exp-list">
+                <li><i>01</i><div><b>Dashboard &amp; Analitik:</b> Tarihe göre doluluk oranı, gelir grafiği ve oda performansı</div></li>
+                <li><i>02</i><div><b>Rezervasyon Yaşam Döngüsü:</b> Check-in, check-out, otomatik tamamlanma ve iptal</div></li>
+                <li><i>03</i><div><b>Oda &amp; Misafir Yönetimi:</b> Oda ekle/düzenle/sil, VIP misafir geçmişi takibi</div></li>
+                <li><i>04</i><div><b>Destek &amp; Yorum Moderasyonu:</b> Açık destek taleplerini kapatma ve puan takibi</div></li>
+            </ul>
+        </div>
+    </div>
+    <div class="sync-bar reveal" data-d="7">
+        <div class="left"><b>Çift Platform Senkronizasyonu:</b> Masaüstü ve Web arayüzleri aynı <span class="mono">data/*.json</span> verisini 2 saniyede bir canlı eşitler.</div>
+        <div class="pills"><span>CustomTkinter Masaüstü</span><span>FastAPI + Vue Web</span></div>
+    </div>
+    <div class="pager"><b>04</b> / 12</div>
+</section>
+
+<!-- =========================================
+     SLIDE 5 — GENEL MİMARİ (NEYİ NASIL YAPTIK?)
+     ========================================= -->
+<section class="slide" data-n="V" aria-label="Genel Mimari">
+    <div class="chrome">
+        <div class="wm"><span class="name">Loft<b>House</b></span><span class="sub">BOUTIQUE HOTEL</span></div>
+        <nav class="nav"><span>Otel</span><span class="on">Nasıl Yaptık</span><span>Hata Yakalama</span><span>Jarvis AI</span></nav>
+    </div>
+    <div class="title-block">
+        <div class="eyebrow reveal" data-d="1">Neyi nasıl yaptık?</div>
+        <h2 class="reveal" data-d="2">Katmanlı mimari, tek iş mantığı</h2>
+    </div>
+    <div class="layers">
+        <div class="layer reveal" data-d="3"><b>gui/ &amp; api/</b><div class="r">Arayüz &amp; REST API katmanı<small>CustomTkinter ekranları · JarvisOverlay · FastAPI uç noktaları</small></div></div>
+        <div class="layer-arrow reveal" data-d="4">↓</div>
+        <div class="layer reveal" data-d="4"><b>services/</b><div class="r">Tüm iş kuralları, doğrulama &amp; Jarvis<small>hotel_system · availability · pricing · storage · jarvis · receipt · i18n</small></div></div>
+        <div class="layer-arrow reveal" data-d="5">↓</div>
+        <div class="layer reveal" data-d="5"><b>models/</b><div class="r">Veri modelleri &amp; serileştirme<small>Branch · Room · Guest · Reservation (to_dict / from_dict)</small></div></div>
+        <div class="layer-arrow reveal" data-d="6">↓</div>
+        <div class="layer reveal" data-d="6"><b>data/</b><div class="r">Atomik JSON depolama<small>branches.json · rooms.json · reservations.json · reviews · tickets</small></div></div>
+    </div>
+    <div class="arch-right">
+        <div class="arch-card reveal" data-d="7">
+            <b>Tek Gerçek Kaynak (Single Source of Truth)</b>
+            <p>Hem masaüstü hem web aynı <code>HotelSystem</code> servisini çağırır. Kural değişince iki taraf birden güncellenir.</p>
+        </div>
+        <div class="arch-card reveal" data-d="8">
+            <b>Döngüsel Bağımlılıksız Tasarım</b>
+            <p><code>gui/</code> ve <code>api/</code> hiçbir zaman JSON dosyalarına doğrudan dokunmaz; tüm okuma/yazma <code>Storage</code> üzerinden geçer.</p>
+        </div>
+        <div class="arch-card reveal" data-d="9">
+            <b>Test Edilebilir Servisler</b>
+            <p>İş mantığı arayüzden ayrıldığı için rezervasyon, fiyat, çakışma, ödeme ve Jarvis kuralları bağımsız <code>pytest</code> testleriyle doğrulanır.</p>
+        </div>
+    </div>
+    <div class="pager"><b>05</b> / 12</div>
+</section>
+
+<!-- =========================================
+     SLIDE 6 — ÖNEMLİ HATA YAKALAMA NOKTALARI (ÖZ)
+     ========================================= -->
+<section class="slide" data-n="VI" aria-label="Önemli Hata Yakalama Noktaları">
+    <div class="chrome">
+        <div class="wm"><span class="name">Loft<b>House</b></span><span class="sub">BOUTIQUE HOTEL</span></div>
+        <nav class="nav"><span>Otel</span><span>Nasıl Yaptık</span><span class="on">Hata Yakalama</span><span>Jarvis AI</span></nav>
+    </div>
+    <div class="title-block">
+        <div class="eyebrow reveal" data-d="1">Kritik Güvenlik Kalkanları</div>
+        <h2 class="reveal" data-d="2">Hataları nerede yakalıyoruz?</h2>
+    </div>
+    <div class="guards-grid">
+        <div class="guard reveal" data-d="3">
+            <div class="head"><h3>1. Merkezi ValueError Akışı</h3><span class="loc">services/ → gui/ · api/</span></div>
+            <p>Servisler hatalı durumda <b>ValueError</b> fırlatır. Masaüstü bunu <b>i18n</b> ile çevirip uyarır; API tek bir yakalayıcıyla <b>HTTP 400</b> döner.</p>
+            <pre><span class="k">@app.exception_handler</span>(ValueError)
+<span class="k">def</span> handle_value_error(_, exc):
+    <span class="k">return</span> JSONResponse(status_code=400, ...)</pre>
+        </div>
+        <div class="guard reveal" data-d="4">
+            <div class="head"><h3>2. Çifte Rezervasyon Koruması</h3><span class="loc">services/availability.py</span></div>
+            <p>Aynı şube ve odada kesişen tarihler engellenir; iptal/çıkış kayıtları atlanır, güncellemede mevcut kayıt hariç tutulur.</p>
+            <pre><span class="k">if</span> res.branch_id == branch_id <span class="k">and</span> \
+   res_in &lt; checkout <span class="k">and</span> res_out &gt; checkin:
+    <span class="k">return False</span>  <span class="c"># çakışma yakalandı</span></pre>
+        </div>
+        <div class="guard reveal" data-d="5">
+            <div class="head"><h3>3. Girdi &amp; Ödeme Doğrulama</h3><span class="loc">validators · phone · payment</span></div>
+            <p>33 ülke kodlu telefon kontrolü, geçmiş/ters tarih engeli, 16 haneli kart &amp; son kullanma kontrolü. Kart verisi asla diske yazılmaz.</p>
+            <pre><span class="c"># yalnızca doğrulama yapılır, saklanmaz</span>
+validate_card_details(holder, num, exp, cvv)
+validate_guest_details(first, last, mail, tel)</pre>
+        </div>
+        <div class="guard reveal" data-d="6">
+            <div class="head"><h3>4. Atomik Dosya Yazımı</h3><span class="loc">services/storage.py</span></div>
+            <p>Veriler önce geçici <b>.tmp</b> dosyasına yazılıp diske mühürlenir, sonra <b>os.replace()</b> ile değiştirilir; yarıda kesilse bile veri bozulmaz.</p>
+            <pre>json.dump(items, f); f.flush(); os.fsync(f)
+os.replace(tmp_path, target_path)  <span class="c"># atomik</span></pre>
+        </div>
+    </div>
+    <div class="pager"><b>06</b> / 12</div>
+</section>
+
+<!-- =========================================
+     SLIDE 7 — JARVIS AI: GENEL BAKIŞ & ARAYÜZ
+     ========================================= -->
+<section class="slide" data-n="VII" aria-label="Jarvis AI Genel Bakış">
+    <div class="chrome">
+        <div class="wm"><span class="name">Loft<b>House</b></span><span class="sub">BOUTIQUE HOTEL</span></div>
+        <nav class="nav"><span>Otel</span><span>Nasıl Yaptık</span><span>Hata Yakalama</span><span class="on">Jarvis AI</span></nav>
+    </div>
+    <div class="title-block">
+        <div class="eyebrow reveal" data-d="1">Jarvis AI — Bölüm 1</div>
+        <h2 class="reveal" data-d="2">Otelin içine gömülü sesli asistan</h2>
+    </div>
+    <div class="j-feats">
+        <div class="jf reveal" data-d="3">
+            <div class="num">01</div>
+            <h3>Her Ekranda Yüzen Overlay</h3>
+            <p>Sağ alt köşede sabit <b>JARVIS</b> ve mikrofon düğmesi. <b>Cmd+J / Ctrl+J</b> ile anında açılır, 6 hazır komut butonu sunar.</p>
+            <div class="meta">gui/jarvis_widget.py · JarvisOverlay</div>
+        </div>
+        <div class="jf reveal" data-d="4">
+            <div class="num">02</div>
+            <h3>Panel Açılmadan Sesli Komut</h3>
+            <p>Arka plan dinleyici sohbet penceresi kapalıyken bile gerçek komutları yakalar, rastgele sohbeti yoksayarak sadece aksiyonları çalıştırır.</p>
+            <div class="meta">respond_background() · canlı FAB bildirimi</div>
+        </div>
+        <div class="jf reveal" data-d="5">
+            <div class="num">03</div>
+            <h3>Uygulamayı Doğrudan Kontrol Eder</h3>
+            <p>Sadece cevap vermez: rezervasyon formunu doldurup açar, şube/dil/para birimi değiştirir, haritayı yakınlaştırır, PDF/QR fiş açar.</p>
+            <div class="meta">start_booking · map_action · show_receipt</div>
+        </div>
+        <div class="jf reveal" data-d="6">
+            <div class="num">04</div>
+            <h3>Çok Turlu Bağlam Hafızası</h3>
+            <p>Önceki sorudaki tarih, kişi sayısı ve önerilen odayı hatırlar; kullanıcı <b>"onu ayırt"</b> dediğinde tek adımda rezervasyonu başlatır.</p>
+            <div class="meta">self.context · TR &amp; EN çift dil</div>
+        </div>
+    </div>
+
+    <div class="j-mock reveal" data-d="5">
+        <div class="j-hd">
+            <div><b>JARVIS</b><small>● Arka plan dinleme aktif</small></div>
+            <div class="j-btns"><span>Sesi Kapat</span><span>Temizle</span><span>×</span></div>
+        </div>
+        <div class="j-quick">
+            <span>Şubelerimiz</span><span>Oda Öner</span><span>Boş Odalar</span>
+            <span>Rezerve Et</span><span>Harita</span><span>Doluluk</span>
+        </div>
+        <div class="j-chat">
+            <div class="bub u">Yarın ailemle 2 gece kalacağım, İstanbul'da oda önerir misin?</div>
+            <div class="bub a">LoftHouse Istanbul için önerim — Oda #301 (Aile Odası): 4 kişilik geniş düzen, 2 gece toplam 10.650 ₺. Ayırtmak için "onu ayırt" demeniz yeterli.</div>
+            <div class="bub u">Onu ayırt</div>
+            <div class="bub a">Oda #301 için rezervasyon penceresini açıyorum...</div>
+        </div>
+        <div class="j-in">
+            <div class="fld">Bir soru sorun veya komut verin...</div>
+            <div class="mic">Konuş</div>
+            <div class="snd">Gönder</div>
+        </div>
+    </div>
+    <div class="j-fab-row reveal" data-d="7">
+        <span>Kısayol: <b class="mono" style="color:var(--gold)">⌘J / Ctrl+J</b> · Basılı Tut-Konuş</span>
+        <div class="fabs"><span class="f1">MIC</span><span class="f2">JARVIS</span></div>
+    </div>
+    <div class="pager"><b>07</b> / 12</div>
+</section>
+
+<!-- =========================================
+     SLIDE 8 — JARVIS BEYNİ: HİBRİT NLU + 3 KATMANLI LLM
+     ========================================= -->
+<section class="slide" data-n="VIII" aria-label="Jarvis Beyni ve LLM Mimarisi">
+    <div class="chrome">
+        <div class="wm"><span class="name">Loft<b>House</b></span><span class="sub">BOUTIQUE HOTEL</span></div>
+        <nav class="nav"><span>Otel</span><span>Nasıl Yaptık</span><span>Hata Yakalama</span><span class="on">Jarvis AI</span></nav>
+    </div>
+    <div class="title-block">
+        <div class="eyebrow reveal" data-d="1">Jarvis AI — Bölüm 2</div>
+        <h2 class="reveal" data-d="2">Hibrit beyin: Yerel NLU + 3 katmanlı LLM</h2>
+    </div>
+    <div class="brain-cols">
+        <div class="brain-box reveal" data-d="3">
+            <span class="ey">KATMAN 1 · ANINDA DETERMINİSTİK MOTOR</span>
+            <h3>Yerel Komut &amp; NLU Motoru</h3>
+            <p>Önce hızlı yerel ayrıştırıcı çalışır; internet olmasa bile tüm otel komutları milisaniyeler içinde yürütülür.</p>
+            <div class="code" style="margin-top:auto;font-size:17px"><span class="c"># ASR yanlış duymalarını düzelt</span>
+<span class="s">"cervis"</span> → <span class="s">"jarvis"</span> · <span class="s">"iki yüz iki"</span> → <span class="s">"202"</span>
+
+<span class="c"># Tarih, kişi, bütçe, şube &amp; oda çıkar</span>
+_extract_dates(q)   <span class="c"># "yarın 2 gece"</span>
+_extract_guests(q)  <span class="c"># "ailemle" → 4</span>
+_extract_budget(q)  <span class="c"># "en fazla 200$"</span>
+_extract_branch_id(q)</div>
+        </div>
+        <div class="brain-box reveal" data-d="5">
+            <span class="ey">KATMAN 2 · DOĞAL SOHBET &amp; CANLI VERİ</span>
+            <h3>3 Katmanlı AI Fallback Zinciri</h3>
+            <p>Açık uçlu sorularda <b>_build_live_hotel_context()</b> o anki boş odaları, fiyatları ve şubeleri prompt'a ekler; halüsinasyon engellenir.</p>
+            <div class="tier-list">
+                <div class="tier"><b>1. gemini-3.8-flash</b><span>Birincil model (15 sn timeout)</span></div>
+                <div class="tier"><b>2. gemini-3.5-flash-lite</b><span>HTTP 429 / 503 veya timeout yedeği</span></div>
+                <div class="tier"><b>3. Groq · gpt-oss-20b</b><span>Gemini anahtarı yoksa veya düşerse</span></div>
+                <div class="tier dim"><b>4. Yerel Rehber Yanıtı</b><span>Tam çevrimdışı güvenli son katman</span></div>
+            </div>
+        </div>
+    </div>
+    <div class="brain-foot">
+        <div class="bf reveal" data-d="7"><b>Sıfır Uydurma Kuralı</b>Sistem prompt'u sadece canlı şube ve müsaitlik verisini kullanmaya zorlar.</div>
+        <div class="bf reveal" data-d="8"><b>8 Mesajlık Hafıza</b><code>_gemini_history</code> thread-safe kilit ile son 8 mesajı saklar.</div>
+        <div class="bf reveal" data-d="9"><b>Güvenli Loglama</b>API anahtarları hata loglarında otomatik <code>[REDACTED]</code> ile maskelenir.</div>
+    </div>
+    <div class="pager"><b>08</b> / 12</div>
+</section>
+
+<!-- =========================================
+     SLIDE 9 — JARVIS NASIL DUYUYOR? (MİKROFON & STT)
+     ========================================= -->
+<section class="slide" data-n="IX" aria-label="Jarvis Ses Yakalama ve STT">
+    <div class="chrome">
+        <div class="wm"><span class="name">Loft<b>House</b></span><span class="sub">BOUTIQUE HOTEL</span></div>
+        <nav class="nav"><span>Otel</span><span>Nasıl Yaptık</span><span>Hata Yakalama</span><span class="on">Jarvis AI</span></nav>
+    </div>
+    <div class="title-block">
+        <div class="eyebrow reveal" data-d="1">Jarvis AI — Bölüm 3</div>
+        <h2 class="reveal" data-d="2">Nasıl duyuyor? Çapraz platform ses hattı</h2>
+    </div>
+    <div class="hear-top">
+        <div class="plat-card reveal" data-d="3">
+            <span class="badge">macOS · NATIVE SWIFT İKİLİSİ</span>
+            <h3>services/jarvis_mic</h3>
+            <p>PyAudio veya ağır ses kütüphanelerine ihtiyaç duymadan macOS mikrofonundan doğrudan 16 kHz WAV yakalar. İki modda çalışır: sürekli arka plan (<b>--bg</b>) ve basılı tut-konuş (<b>--ptt</b>).</p>
+        </div>
+        <div class="plat-card reveal" data-d="4">
+            <span class="badge">WINDOWS · POWERSHELL MODÜLÜ</span>
+            <h3>services/win_mic.ps1</h3>
+            <p>Aynı JSON olay protokolünü (<b>ready</b>, <b>hearing</b>, <b>speech</b>, <b>error</b>) Windows tarafında gizli pencere bayrağıyla (<b>CREATE_NO_WINDOW</b>) uygular.</p>
+        </div>
+    </div>
+    <div class="hear-bot">
+        <div class="hear-steps">
+            <div class="hs reveal" data-d="5"><i>1</i><div><b>JSON Akış Protokolü</b><span>Yardımcı süreç stdout üzerinden satır satır olay bildirir; arayüz kilitlenmez.</span></div></div>
+            <div class="hs reveal" data-d="6"><i>2</i><div><b>WAV → Metin (_transcribe_wav)</b><span>44 bayt başlık atılır, ham PCM sesi Google Web Speech v2'ye gönderilir.</span></div></div>
+            <div class="hs reveal" data-d="7"><i>3</i><div><b>3 Kademeli SSL Koruması</b><span>Önce <b>certifi</b>, sonra sistem sertifikası, sertifika hatasında yedek bağlam denenir.</span></div></div>
+        </div>
+        <div class="code reveal" data-d="8"><span class="c"># Yetim mikrofon süreci bırakmayan kapatma</span>
+<span class="k">def</span> <span class="f">_stop_child_process</span>(proc):
+    proc.stdin.write(<span class="s">"STOP\n"</span>)
+    <span class="k">try</span>:
+        proc.wait(timeout=2)
+    <span class="k">except</span> TimeoutExpired:
+        proc.terminate()  <span class="c"># 2. aşama</span>
+        proc.wait(timeout=2)
+        <span class="c"># yanıt yoksa proc.kill()</span></div>
+    </div>
+    <div class="pager"><b>09</b> / 12</div>
+</section>
+
+<!-- =========================================
+     SLIDE 10 — JARVIS NASIL KONUŞUYOR? (TTS & YANKI KORUMASI)
+     ========================================= -->
+<section class="slide" data-n="X" aria-label="Jarvis Sesli Yanıt ve Yankı Koruması">
+    <div class="chrome">
+        <div class="wm"><span class="name">Loft<b>House</b></span><span class="sub">BOUTIQUE HOTEL</span></div>
+        <nav class="nav"><span>Otel</span><span>Nasıl Yaptık</span><span>Hata Yakalama</span><span class="on">Jarvis AI</span></nav>
+    </div>
+    <div class="title-block">
+        <div class="eyebrow reveal" data-d="1">Jarvis AI — Bölüm 4</div>
+        <h2 class="reveal" data-d="2">Sinematik ses sentezi &amp; yankı koruması</h2>
+    </div>
+    <div class="tts-tiers">
+        <div class="tts-card reveal" data-d="3">
+            <div class="top"><h3>1. Edge Neural TTS</h3><span class="tag">tr-TR-AhmetNeural · en-GB-RyanNeural</span></div>
+            <p>En doğal ses katmanı. Hız <b>+%18</b>, ton <b>-8 Hz</b> ayarıyla 2.2 saniyelik zaman aşımı içinde MP3 üretip çalar.</p>
+        </div>
+        <div class="tts-card reveal" data-d="4">
+            <div class="top"><h3>2. macOS Bariton Efekt Motoru</h3><span class="tag">services/jarvis_voice.swift · AVAudioEngine</span></div>
+            <p>Çevrimdışı kalındığında sistem sesini <b>AVAudioUnitTimePitch</b> (-160 / -620 cent) ve <b>AVAudioUnitReverb</b> (smallRoom) filtresinden geçirerek sinematik bariton tona dönüştürür.</p>
+        </div>
+        <div class="tts-card reveal" data-d="5">
+            <div class="top"><h3>3. Windows SAPI Yedeği</h3><span class="tag">System.Speech · Base64 UTF-8</span></div>
+            <p>Windows'ta internet yoksa Türkçe karakter kaybı olmaması için metin Base64 ile PowerShell SpeechSynthesizer'a aktarılır.</p>
+        </div>
+    </div>
+    <div class="tts-right">
+        <div class="echo-box reveal" data-d="6">
+            <h4>Kendi Sesini Komut Sanmaması İçin</h4>
+            <ul>
+                <li>Konuşma başlarken arka plan mikrofona <code>PAUSE</code> gönderilir.</li>
+                <li><code>_speak_gen</code> sayacı yeni mesaj gelince eski konuşmayı anında keser.</li>
+                <li>Konuşma bitince <code>bg_cooldown_until = +1.8s</code> soğuma uygulanır, ardından <code>RESUME</code> açılır.</li>
+            </ul>
+        </div>
+        <div class="code reveal" data-d="7" style="font-size:17.5px"><span class="c"># _clean_for_speech() — konuşma normalizasyonu</span>
+<span class="s">"2026-12-10"</span>  → <span class="s">"10 Aralık"</span>
+<span class="s">"$190"</span>        → <span class="s">"190 dolar"</span>
+<span class="s">"%15"</span>         → <span class="s">"yüzde 15"</span>
+<span class="s">"Oda #201"</span>    → <span class="s">"Oda numara 201"</span></div>
+    </div>
+    <div class="pager"><b>10</b> / 12</div>
+</section>
+
+<!-- =========================================
+     SLIDE 11 — UÇTAN UCA CANLI AKIŞ
+     ========================================= -->
+<section class="slide" data-n="XI" aria-label="Uçtan Uca Jarvis Akışı">
+    <div class="chrome">
+        <div class="wm"><span class="name">Loft<b>House</b></span><span class="sub">BOUTIQUE HOTEL</span></div>
+        <nav class="nav"><span>Otel</span><span>Nasıl Yaptık</span><span>Hata Yakalama</span><span class="on">Jarvis AI</span></nav>
+    </div>
+    <div class="title-block">
+        <div class="eyebrow reveal" data-d="1">Uçtan Uca Örnek</div>
+        <h2 class="reveal" data-d="2">Tek bir cümle sistemde nasıl işlenir?</h2>
+    </div>
+    <div class="e2e-quote reveal" data-d="3">
+        <b>“Yarın Berlin'de 2 kişilik oda ayırt”</b>
+        <span>arka plan sesli komut · panel kapalıyken</span>
+    </div>
+    <div class="e2e-steps">
+        <div class="e2e-card reveal" data-d="4">
+            <div class="st">01</div>
+            <h3>Ses Yakalama</h3>
+            <p>Arka plan yardımcı süreci konuşmayı algılar, geçici WAV kaydeder ve JSON olayı yollar.</p>
+            <div class="fn">jarvis_mic --bg</div>
+        </div>
+        <div class="e2e-card reveal" data-d="5">
+            <div class="st">02</div>
+            <h3>Metne Çevirme</h3>
+            <p>WAV dosyası arka plan thread'inde metne dönüştürülür ve ASR düzeltmelerinden geçer.</p>
+            <div class="fn">_transcribe_wav()</div>
+        </div>
+        <div class="e2e-card reveal" data-d="6">
+            <div class="st">03</div>
+            <h3>Niyet &amp; Müsaitlik</h3>
+            <p>Şube (<b>germany</b>), tarih (yarın), kişi (2) çıkarılır; çakışmasız ilk uygun oda seçilir.</p>
+            <div class="fn">respond_background()</div>
+        </div>
+        <div class="e2e-card reveal" data-d="7">
+            <div class="st">04</div>
+            <h3>Arayüz Aksiyonu</h3>
+            <p>Uygulama Berlin şubesine geçer, tarihleri doldurur ve rezervasyon penceresini açar.</p>
+            <div class="fn">_execute_action()</div>
+        </div>
+        <div class="e2e-card reveal" data-d="8">
+            <div class="st">05</div>
+            <h3>Sesli Onay</h3>
+            <p>Dinleyici duraklatılır, Jarvis yanıtı sesli okur ve 1.8 sn soğuma sonrası tekrar dinler.</p>
+            <div class="fn">speak() + PAUSE/RESUME</div>
+        </div>
+    </div>
+    <div class="e2e-foot reveal" data-d="9">
+        <span>Tüm ağır işlemler <b>arka plan thread</b>'lerinde çalışır; arayüz hiçbir aşamada donmaz.</span>
+        <b>Sırada: Canlı Demo →</b>
+    </div>
+    <div class="pager"><b>11</b> / 12</div>
+</section>
+
+<!-- =========================================
+     SLIDE 12 — KAPANIŞ + UYGULAMAYI BAŞLAT (5→0)
+     ========================================= -->
+<section class="slide" data-n="XII" aria-label="Kapanış">
+    <div class="s14-bg zoom"></div>
+    <div class="thanks">
+        <div class="ty reveal" data-d="1">Teşekkürler</div>
+        <div class="q reveal" data-d="3">Sorularınız?</div>
+    </div>
+    <div class="pager"><b>12</b> / 12</div>
+</section>
+
+</main>
+</div>
+
+<div class="progress" id="progress"></div>
+
+<script>
+/* ===========================================
+   SLIDE PRESENTATION CONTROLLER
+   Ok tuşları / Space / PageUp-Down / Home-End,
+   fare tekerleği, dokunmatik kaydırma. #N ile N. slayta açılır.
+   =========================================== */
+class SlidePresentation {
+    constructor() {
+        this.slides = document.querySelectorAll('.slide');
+        this.current = 0;
+        this.stage = document.getElementById('deckStage');
+        this.progress = document.getElementById('progress');
+        this.wheelLock = false;
+        this.setupStageScale();
+        this.setupKeyboardNav();
+        this.setupWheelNav();
+        this.setupTouchNav();
+        this.show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+    }
+    setupStageScale() {
+        const scale = () => {
+            const f = Math.min(innerWidth / 1920, innerHeight / 1080);
+            this.stage.style.transform = `translate(${(innerWidth - 1920 * f) / 2}px, ${(innerHeight - 1080 * f) / 2}px) scale(${f})`;
+        };
+        scale();
+        addEventListener('resize', scale);
+    }
+    setupKeyboardNav() {
+        document.addEventListener('keydown', (e) => {
+            if (document.body.classList.contains('editing')) return;
+            if (['ArrowRight', 'ArrowDown', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); this.next(); }
+            if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); this.prev(); }
+            if (e.key === 'Home') this.show(0);
+            if (e.key === 'End') this.show(this.slides.length - 1);
+        });
+    }
+    setupWheelNav() {
+        addEventListener('wheel', (e) => {
+            if (this.wheelLock || document.body.classList.contains('editing')) return;
+            this.wheelLock = true;
+            e.deltaY > 0 ? this.next() : this.prev();
+            setTimeout(() => (this.wheelLock = false), 800);
+        }, { passive: true });
+    }
+    setupTouchNav() {
+        let sx = 0, sy = 0;
+        addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+        addEventListener('touchend', (e) => {
+            const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+            if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) dx < 0 ? this.next() : this.prev();
+        });
+    }
+    next() { this.show(this.current + 1); }
+    prev() { this.show(this.current - 1); }
+    show(i) {
+        this.current = Math.max(0, Math.min(i, this.slides.length - 1));
+        this.slides.forEach((s, n) => {
+            s.classList.toggle('active', n === this.current);
+            s.classList.toggle('visible', n === this.current);
+        });
+        this.progress.style.width = ((this.current + 1) / this.slides.length * 100) + '%';
+    }
+}
+const deck = new SlidePresentation();
+
+/* ===========================================
+   INLINE EDITOR — E veya sol üst köşe; Ctrl+S ile indir
+   =========================================== */
+const editor = {
+    isActive: false,
+    key: 'lofthouse-sunumu-tr-v1',
+    targets() { return document.querySelectorAll('.slide h2, .slide h3, .slide h4, .slide p, .slide li, .slide .eyebrow, .slide b, .slide .q, .slide .ty, .slide .sub'); },
+    toggleEditMode() {
+        this.isActive = !this.isActive;
+        document.body.classList.toggle('editing', this.isActive);
+        document.getElementById('editToggle').classList.toggle('active', this.isActive);
+        this.targets().forEach(el => el.setAttribute('contenteditable', this.isActive ? 'true' : 'false'));
+        if (!this.isActive) this.save();
+    },
+    save() { try { localStorage.setItem(this.key, document.getElementById('deckStage').innerHTML); } catch (_) {} },
+    restore() {
+        try {
+            const h = localStorage.getItem(this.key);
+            if (h) { document.getElementById('deckStage').innerHTML = h; deck.slides = document.querySelectorAll('.slide'); deck.show(deck.current); }
+        } catch (_) {}
+    },
+    download() {
+        if (this.isActive) this.toggleEditMode();
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob(['<!DOCTYPE html>\n' + document.documentElement.outerHTML], { type: 'text/html' }));
+        a.download = 'lofthouse-sunumu.html'; a.click();
+    }
+};
+editor.restore();
+document.getElementById('deckStage').addEventListener('input', () => editor.save());
+
+const editToggle = document.getElementById('editToggle');
+const hotzone = document.querySelector('.edit-hotzone');
+let hideTimeout = null;
+editToggle.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('mouseenter', () => { clearTimeout(hideTimeout); editToggle.classList.add('show'); });
+hotzone.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+editToggle.addEventListener('mouseenter', () => clearTimeout(hideTimeout));
+editToggle.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+document.addEventListener('keydown', (e) => {
+    if ((e.key === 'e' || e.key === 'E') && e.target.getAttribute('contenteditable') !== 'true') editor.toggleEditMode();
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); editor.download(); }
+});
+
+/* ===========================================
+   LAUNCH BUTTON + 5 → 0 PULSE COUNTDOWN (son slayt)
+   Tıkla → 5…0 nabız geri sayımı → presentation/launcher.py
+   üzerinden main.py başlatılır. Esc iptal eder.
+   =========================================== */
+const SPARK_COLORS = ['#D4C07F', '#FFFFFF', '#BFAA66'];
+
+function addSparks(parent, count, minDist, maxDist) {
+    for (let i = 0; i < count; i++) {
+        const spark = document.createElement('span');
+        spark.className = 'spark';
+        spark.style.setProperty('--a', (360 / count * i + Math.random() * 8) + 'deg');
+        spark.style.setProperty('--dist', (minDist + Math.random() * (maxDist - minDist)) + 'px');
+        spark.style.setProperty('--c', SPARK_COLORS[i % SPARK_COLORS.length]);
+        spark.style.setProperty('--delay', (i % 2 ? 0.8 : 0) + 's');
+        parent.appendChild(spark);
+    }
+}
+
+const lastSlide = deck.slides[deck.slides.length - 1];
+if (!lastSlide.querySelector('.launch')) {
+    const launch = document.createElement('div');
+    launch.className = 'launch reveal';
+    launch.dataset.d = '5';
+    launch.innerHTML = '<button class="launch-btn" type="button">Uygulamayı başlat</button>';
+    addSparks(launch, 18, 220, 300);
+    lastSlide.appendChild(launch);
+
+    const hint = document.createElement('div');
+    hint.className = 'launch-hint reveal';
+    hint.dataset.d = '7';
+    hint.textContent = 'Canlı demo · LoftHouse';
+    lastSlide.appendChild(hint);
+}
+
+const countdown = document.createElement('div');
+countdown.className = 'countdown';
+countdown.innerHTML = `
+    <div class="core"></div>
+    <div class="caption">LoftHouse başlatılıyor</div>
+    <div class="hint">Esc · iptal</div>`;
+document.body.appendChild(countdown);
+const core = countdown.querySelector('.core');
+let countdownTimers = [];
+
+function beat(n) {
+    core.querySelectorAll('.num').forEach(old => {
+        old.classList.add('out');
+        setTimeout(() => old.remove(), 300);
+    });
+    const num = document.createElement('div');
+    num.className = 'num';
+    num.textContent = n;
+    core.appendChild(num);
+
+    core.classList.remove('beat');
+    void core.offsetWidth;
+    core.classList.add('beat');
+
+    const waves = n === 0 ? 4 : 2;
+    for (let i = 0; i < waves; i++) {
+        const wave = document.createElement('div');
+        wave.className = 'wave';
+        wave.style.setProperty('--delay', (i * 0.18) + 's');
+        wave.style.setProperty('--to', n === 0 ? 4 : 2.4);
+        countdown.appendChild(wave);
+        setTimeout(() => wave.remove(), 2200);
+    }
+}
+
+function startCountdown() {
+    if (countdown.classList.contains('on')) return;
+    countdown.classList.add('on');
+    for (let n = 5; n >= 0; n--) {
+        countdownTimers.push(setTimeout(() => beat(n), (5 - n) * 1000));
+    }
+    countdownTimers.push(setTimeout(() => {
+        fetch('/launch')
+            .catch(() => alert('Önce başlatıcıyı çalıştırın: python presentation/launcher.py'))
+            .finally(stopCountdown);
+    }, 5800));
+}
+
+function stopCountdown() {
+    countdownTimers.forEach(clearTimeout);
+    countdownTimers = [];
+    countdown.classList.remove('on');
+    countdown.querySelectorAll('.num, .wave').forEach(el => el.remove());
+}
+
+document.addEventListener('click', (e) => {
+    if (e.target.closest('.launch-btn') && !document.body.classList.contains('editing')) startCountdown();
+});
+document.addEventListener('keydown', (e) => {
+    if (!countdown.classList.contains('on')) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    if (e.key === 'Escape') stopCountdown();
+}, true);
+addEventListener('wheel', (e) => {
+    if (countdown.classList.contains('on')) e.stopImmediatePropagation();
+}, { capture: true, passive: true });
+</script>
+</body>
+</html>

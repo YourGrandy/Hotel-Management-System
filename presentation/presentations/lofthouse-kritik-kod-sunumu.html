@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LoftHouse — Hata Yakalama ve Kritik Kod Noktaları</title>
+
+<!-- Fonts: Playfair Display / Raleway for the deck, Roboto Mono for code.
+     The launch button + countdown use the app's own fonts (Georgia / Arial, docs/DESIGN_SYSTEM.md). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Raleway:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+/* ===========================================
+   THEME — 1:1 matching lofthotel-presentation.html
+   and gui/theme.py (single source of truth)
+   =========================================== */
+:root {
+    --gold: #D4C17F;
+    --charcoal: #242B33;
+    --slate: #2D343C;
+    --white: #FFFFFF;
+    --soft: #E7E7E7;
+    --muted: #BEBEBE;
+    --line: rgba(255,255,255,0.14);
+
+    --app-bg: #252B33;
+    --app-panel: #2E343D;
+    --app-field: #4E535C;
+    --app-gold: #D4C07F;
+    --app-gold-hover: #BFAA66;
+    --app-white: #FFFFFF;
+    --app-muted: #AEB4BD;
+    --app-red: #B4544C;
+    --app-red-text: #E07A72;
+    --app-blue: #60A5FA;
+    --app-green: #4ADE80;
+    --app-heading: Georgia, serif;
+    --app-body: Arial, sans-serif;
+
+    --display: 'Playfair Display', serif;
+    --body: 'Raleway', sans-serif;
+    --mono: 'Roboto Mono', monospace;
+
+    --stage-bg: #161b20;
+    --slide-bg: var(--charcoal);
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   =========================================== */
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: var(--stage-bg, #000); }
+.deck-viewport { position: fixed; inset: 0; overflow: hidden; background: var(--stage-bg, #000); }
+.deck-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 0 0; background: var(--slide-bg, #fff); }
+.slide { position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: hidden; display: block; visibility: hidden; opacity: 0; pointer-events: none; background: var(--slide-bg, #fff); }
+.slide.active, .slide.visible { visibility: visible; opacity: 1; pointer-events: auto; z-index: 1; }
+img, video, canvas, svg { max-width: 100%; max-height: 100%; }
+@media print {
+    html, body { width: 1920px; height: auto; overflow: visible; background: #fff; }
+    .deck-viewport { position: static; overflow: visible; background: #fff; }
+    .deck-stage { position: static; width: auto; height: auto; transform: none !important; background: none; }
+    .slide { position: relative; display: block !important; visibility: visible !important; opacity: 1 !important; pointer-events: auto !important; width: 1920px; height: 1080px; break-after: page; page-break-after: always; }
+    .slide:last-child { break-after: auto; page-break-after: auto; }
+    .progress, .edit-toggle, .edit-hotzone, .countdown { display: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.2s !important; }
+}
+
+/* ===========================================
+   SLIDE BASE
+   =========================================== */
+.slide { font-family: var(--body); color: var(--white); font-size: 26px; line-height: 1.5; transition: opacity .5s ease, visibility .5s; }
+.slide::before {
+    content: attr(data-n); position: absolute; right: 70px; bottom: -150px;
+    font-family: var(--display); font-weight: 700; font-size: 640px; line-height: 1;
+    color: #fff; opacity: .03; pointer-events: none; z-index: 0;
+}
+.slide > * { position: absolute; z-index: 1; }
+
+/* Header chrome */
+.chrome { left: 120px; right: 120px; top: 44px; display: flex; justify-content: space-between; align-items: center; z-index: 5; }
+.wm { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.wm .name { font-family: var(--display); font-size: 36px; }
+.wm .name b { color: var(--gold); }
+.wm .sub { font-size: 12px; letter-spacing: .38em; margin-top: 8px; padding-left: .38em; }
+.nav { display: flex; gap: 40px; font-size: 19px; letter-spacing: .05em; }
+.nav span { opacity: .75; }
+.nav span.on { color: var(--gold); opacity: 1; }
+.pager { right: 120px; bottom: 44px; font-size: 18px; letter-spacing: .2em; color: var(--muted); }
+.pager b { color: var(--gold); }
+.foot-note { left: 120px; bottom: 44px; font-size: 18px; color: var(--muted); font-family: var(--mono); }
+
+/* Typography */
+.eyebrow { font-size: 18px; font-weight: 700; letter-spacing: .3em; text-transform: uppercase; color: var(--gold); }
+h2 { font-family: var(--display); font-weight: 700; font-size: 64px; line-height: 1.08; color: var(--gold); }
+h2 span { color: var(--white); }
+.title-block { left: 120px; top: 145px; right: 120px; }
+.title-block .eyebrow { margin-bottom: 12px; }
+.mono { font-family: var(--mono); color: var(--gold); }
+
+/* Code block */
+.code {
+    background: #1d2329; border: 1px solid var(--line); border-left: 4px solid var(--gold);
+    padding: 24px 28px; font-family: var(--mono); font-size: 18.5px; line-height: 1.55;
+    white-space: pre; color: var(--soft); overflow: hidden;
+}
+.code .k { color: var(--gold); }
+.code .c { color: #7d8790; }
+.code .s { color: #a8c7a0; }
+.code .f { color: #fff; font-weight: 500; }
+.code .e { color: var(--app-red-text); font-weight: 500; }
+
+/* Reusable panels, rules, callouts */
+.panel { background: var(--slate); border: 1px solid var(--line); border-top: 3px solid var(--gold); padding: 26px 30px; }
+.panel h3 { font-family: var(--display); font-size: 30px; color: var(--gold); margin-bottom: 14px; }
+.panel p { font-size: 21px; color: var(--soft); line-height: 1.5; }
+
+.rules { list-style: none; }
+.rules li { font-size: 21px; padding: 12px 0 12px 36px; border-bottom: 1px solid var(--line); position: relative; color: var(--soft); line-height: 1.4; }
+.rules li:last-child { border-bottom: none; }
+.rules li::before { content: "✓"; position: absolute; left: 2px; color: var(--gold); font-weight: 700; }
+.rules li strong { color: var(--white); }
+
+.callout {
+    background: rgba(212, 193, 127, 0.11); border: 1px solid rgba(212, 193, 127, 0.45);
+    padding: 20px 26px; font-size: 20px; color: var(--soft); line-height: 1.45;
+}
+.callout b { color: var(--gold); }
+
+.step-card {
+    display: grid; grid-template-columns: 58px 1fr; align-items: center;
+    background: var(--slate); border-left: 4px solid var(--gold);
+    padding: 18px 24px; margin-bottom: 16px;
+}
+.step-card i { font-style: normal; font-family: var(--display); color: var(--gold); font-size: 34px; }
+.step-card b { font-size: 23px; display: block; color: var(--white); margin-bottom: 4px; }
+.step-card span { font-size: 19px; color: var(--muted); }
+
+/* ===========================================
+   ANIMATION — .reveal elements rise in
+   =========================================== */
+.reveal { opacity: 0; transform: translateY(26px); transition: opacity .8s var(--ease), transform .8s var(--ease); }
+.slide.visible .reveal { opacity: 1; transform: none; }
+.reveal[data-d="1"]{transition-delay:.1s}.reveal[data-d="2"]{transition-delay:.2s}.reveal[data-d="3"]{transition-delay:.3s}
+.reveal[data-d="4"]{transition-delay:.4s}.reveal[data-d="5"]{transition-delay:.5s}.reveal[data-d="6"]{transition-delay:.6s}
+.reveal[data-d="7"]{transition-delay:.7s}.reveal[data-d="8"]{transition-delay:.8s}.reveal[data-d="9"]{transition-delay:.9s}
+.reveal[data-d="10"]{transition-delay:1s}
+.zoom { transform: scale(1.08); transition: transform 6s ease-out; }
+.slide.visible .zoom { transform: scale(1); }
+
+/* ===========================================
+   SLIDE 1 — COVER
+   =========================================== */
+.s1-bg { inset: 0; background: url('img/welcome-bg.jpg') center / cover; }
+.s1-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(36,43,51,.62) 0%, rgba(36,43,51,.84) 55%, #242B33 100%); }
+.s1-center { left: 0; right: 0; top: 240px; text-align: center; }
+.s1-center .big { font-family: var(--display); font-size: 184px; line-height: 1; }
+.s1-center .big b { color: var(--gold); }
+.s1-center .sub { font-size: 28px; letter-spacing: .38em; margin-top: 26px; padding-left: .38em; color: var(--soft); }
+.s1-chips { left: 120px; right: 120px; top: 685px; display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; }
+.s1-chips span { border: 1px solid rgba(212,193,127,.6); background: rgba(36,43,51,.7); color: var(--gold); padding: 10px 24px; font-size: 21px; letter-spacing: .06em; }
+.s1-foot { left: 0; right: 0; bottom: 88px; text-align: center; font-size: 21px; letter-spacing: .2em; color: var(--muted); }
+
+/* ===========================================
+   TWO-COLUMN CONTENT STAGE (SLIDES 2–9)
+   =========================================== */
+.stage-2col {
+    left: 120px; right: 120px; top: 300px;
+    display: grid; grid-template-columns: 1.12fr 0.88fr; gap: 40px; align-items: start;
+}
+.stage-equal {
+    left: 120px; right: 120px; top: 300px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start;
+}
+.col-stack { display: flex; flex-direction: column; gap: 22px; }
+
+/* Slide 2 diagram box */
+.flow-box { background: var(--slate); border: 1px solid var(--line); padding: 24px; }
+.flow-box svg { width: 100%; height: auto; display: block; }
+
+/* Slide 10 test table */
+.test-wrap { left: 120px; right: 120px; top: 300px; }
+.t-grid { width: 100%; border-collapse: collapse; background: var(--slate); font-size: 21px; }
+.t-grid th { background: #1d2329; color: var(--gold); font-weight: 700; text-align: left; padding: 16px 22px; border-bottom: 2px solid rgba(212,193,127,.45); }
+.t-grid td { padding: 16px 22px; color: var(--soft); border-bottom: 1px solid var(--line); }
+.t-grid tr:last-child td { border-bottom: none; }
+.t-grid td.m { font-family: var(--mono); font-size: 18px; color: var(--gold); }
+
+/* ===========================================
+   SLIDE 11 — CLOSING + LAUNCH BUTTON
+   =========================================== */
+.s11-bg { inset: 0; background: url('img/welcome-bg.jpg') center / cover; }
+.s11-bg::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, rgba(36,43,51,.72) 0%, rgba(36,43,51,.95) 70%); }
+.thanks { left: 0; right: 0; top: 235px; text-align: center; }
+.thanks .ty { font-family: var(--display); color: var(--gold); font-size: 146px; line-height: 1; }
+.thanks .q { font-size: 38px; margin-top: 22px; color: var(--soft); }
+
+/* ===========================================
+   PROGRESS BAR + INLINE EDITING (outside stage)
+   =========================================== */
+.progress { position: fixed; left: 0; bottom: 0; height: 4px; background: #D4C17F; z-index: 1000; transition: width .5s var(--ease); }
+.edit-hotzone { position: fixed; top: 0; left: 0; width: 80px; height: 80px; z-index: 10000; cursor: pointer; }
+.edit-toggle { position: fixed; top: 16px; left: 16px; z-index: 10001; width: 48px; height: 48px; border: 1px solid #D4C17F; background: #242B33; color: #D4C17F; font-size: 22px; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .3s ease; }
+.edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
+.edit-toggle.active { background: #D4C17F; color: #242B33; }
+body.editing [contenteditable="true"] { outline: 2px dashed rgba(212,193,127,.7); outline-offset: 4px; cursor: text; }
+
+/* ===========================================
+   LAUNCH BUTTON (last slide) — exact 1:1 from
+   lofthotel-presentation.html
+   =========================================== */
+.launch { left: 760px; top: 640px; width: 400px; height: 92px; }
+.launch-btn {
+    position: relative; z-index: 2; width: 100%; height: 100%;
+    border: 0; border-radius: 8px; cursor: pointer;
+    background: var(--app-gold); color: var(--app-bg);
+    font-family: var(--app-body); font-weight: 700; font-size: 26px; letter-spacing: .08em;
+    animation: launch-pulse 1.6s ease-out infinite;
+    transition: background .2s ease, transform .25s var(--ease);
+}
+.launch-btn:hover { background: var(--app-gold-hover); transform: scale(1.04); }
+.launch-btn:active { transform: scale(.98); }
+@keyframes launch-pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(212,192,127,.7); }
+    75%  { box-shadow: 0 0 0 40px rgba(212,192,127,0); }
+    100% { box-shadow: 0 0 0 0 rgba(212,192,127,0); }
+}
+.launch .spark {
+    position: absolute; left: 50%; top: 50%; z-index: 1; pointer-events: none;
+    width: 18px; height: 3px; margin-top: -1.5px; border-radius: 3px;
+    background: linear-gradient(90deg, transparent, var(--c)); opacity: 0;
+    animation: spark-fly 1.6s cubic-bezier(.15,.7,.3,1) infinite;
+    animation-delay: var(--delay);
+}
+@keyframes spark-fly {
+    0%   { transform: rotate(var(--a)) translateX(40px); opacity: 0; }
+    15%  { opacity: 1; }
+    100% { transform: rotate(var(--a)) translateX(var(--dist)) scaleX(.3); opacity: 0; }
+}
+.launch-hint { left: 0; right: 0; top: 770px; text-align: center; font-family: var(--app-body); font-size: 19px; color: var(--app-muted); letter-spacing: .06em; }
+
+/* ===========================================
+   COUNTDOWN OVERLAY — 5 → 0 pulse animation
+   =========================================== */
+.countdown {
+    position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; overflow: hidden;
+    background: radial-gradient(circle at center, var(--app-panel) 0%, var(--app-bg) 60%);
+    opacity: 0; visibility: hidden; transition: opacity .4s ease, visibility .4s;
+}
+.countdown.on { opacity: 1; visibility: visible; }
+.countdown .core {
+    position: absolute; width: 36vmin; height: 36vmin; border-radius: 50%;
+    background: var(--app-bg); border: 2px solid var(--app-gold);
+    display: grid; place-items: center;
+}
+.countdown .core.beat { animation: beat 1s ease-out; }
+@keyframes beat {
+    0% { transform: scale(1); } 15% { transform: scale(1.1); } 35% { transform: scale(.97); } 100% { transform: scale(1); }
+}
+.countdown .num {
+    grid-area: 1 / 1; font-family: var(--app-heading); font-weight: bold; font-size: 22vmin; line-height: 1;
+    color: var(--app-gold); animation: num-in .5s var(--ease) both;
+}
+.countdown .num.out { animation: num-out .3s ease-in forwards; }
+@keyframes num-in { from { transform: scale(1.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes num-out { to { transform: scale(.6); opacity: 0; } }
+.countdown .wave {
+    position: absolute; width: 36vmin; height: 36vmin; border-radius: 50%;
+    border: 2px solid var(--app-gold); pointer-events: none;
+    animation: wave 1.4s cubic-bezier(.2,.6,.3,1) forwards; animation-delay: var(--delay);
+    opacity: 0;
+}
+@keyframes wave { 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(var(--to)); opacity: 0; } }
+.countdown .caption {
+    position: absolute; bottom: 12vh; font-family: var(--app-body); font-weight: bold;
+    font-size: 2.2vmin; letter-spacing: .35em; text-transform: uppercase; color: var(--app-white);
+}
+.countdown .hint { position: absolute; bottom: 7vh; font-family: var(--app-body); font-size: 1.6vmin; color: var(--app-muted); letter-spacing: .1em; }
+</style>
+</head>
+<body>
+
+<div class="edit-hotzone"></div>
+<button class="edit-toggle" id="editToggle" title="Düzenle (E)">✎</button>
+
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+<!-- =========================================
+     SLIDE 1 — COVER
+     ========================================= -->
+<section class="slide active visible" data-n="I" aria-label="Kapak">
+    <div class="s1-bg zoom"></div>
+    <div class="s1-center">
+        <div class="big reveal" data-d="1">Loft<b>House</b></div>
+        <div class="sub reveal" data-d="3">HATA YAKALAMA &amp; KRİTİK KOD NOKTALARI</div>
+    </div>
+    <div class="s1-chips reveal" data-d="5">
+        <span>ValueError Zinciri</span>
+        <span>Doğrulama &amp; Ödeme</span>
+        <span>Tarih Çakışması</span>
+        <span>Atomik JSON Kaydı</span>
+        <span>FastAPI &amp; Yetki</span>
+        <span>Jarvis AI Fallback</span>
+    </div>
+    <div class="s1-foot reveal" data-d="7">KOD İNCELEMESİ · MİMARİ KARARLAR · TEST GÜVENCESİ</div>
+</section>
+
+<!-- =========================================
+     SLIDE 2 — ERROR ARCHITECTURE
+     ========================================= -->
+<section class="slide" data-n="II" aria-label="Hata Mimarisi">
+    <div class="chrome">
+        <div class="wm"><span class="name">Loft<b>House</b></span><span class="sub">BOUTIQUE HOTEL</span></div>
+        <nav class="nav"><span class="on">Genel</span><span>Doğrulama</span><span>Çakışma</span><span>Kalıcılık</span><span>API &amp; AI</span><span>Testler</span></nav>
+    </div>
+    <div class="title-block">
+        <div class="eyebrow reveal" data-d="1">Hata yakalama mimarisi</div>
+        <h2 class="reveal" data-d="2">Servis fırlatır, <span>GUI ve FastAPI tek noktadan yakalar</span></h2>
+    </div>
+    <div class="stage-2col">
+        <div class="flow-box reveal" data-d="3">
+            <svg viewBox="0 0 880 490">
+                <rect x="20" y="20" width="840" height="106" rx="6" fill="#1d2329" stroke="#D4C17F" stroke-width="2.5"/>
+                <text x="440" y="60" fill="#D4C17F" font-family="Playfair Display, serif" font-size="26" font-weight="700" text-anchor="middle">services/ — İş Kuralları &amp; Doğrulama</text>
+                <text x="440" y="98" fill="#E7E7E7" font-family="Roboto Mono, monospace" font-size="20" text-anchor="middle">raise ValueError("Check-out date must be after check-in date.")</text>
+
+                <path d="M230 126 V218" stroke="#D4C17F" stroke-width="3" fill="none"/>
+                <polygon points="221,208 230,224 239,208" fill="#D4C17F"/>
+                <path d="M650 126 V218" stroke="#60A5FA" stroke-width="3" fill="none"/>
+                <polygon points="641,208 650,224 659,208" fill="#60A5FA"/>
+
+                <rect x="20" y="226" width="400" height="236" rx="6" fill="#242B33" stroke="#D4C17F" stroke-width="2"/>
+                <text x="220" y="274" fill="#D4C17F" font-family="Playfair Display, serif" font-size="26" font-weight="700" text-anchor="middle">Masaüstü (gui/*.py)</text>
+                <text x="220" y="324" fill="#E7E7E7" font-family="Roboto Mono, monospace" font-size="19" text-anchor="middle">except ValueError as err:</text>
+                <text x="220" y="362" fill="#a8c7a0" font-family="Roboto Mono, monospace" font-size="19" text-anchor="middle">i18n.translate(str(err))</text>
+                <text x="220" y="420" fill="#BEBEBE" font-family="Raleway, sans-serif" font-size="20" text-anchor="middle">Kullanıcıya uyarı kutusu / kırmızı etiket</text>
+
+                <rect x="460" y="226" width="400" height="236" rx="6" fill="#242B33" stroke="#60A5FA" stroke-width="2"/>
+                <text x="660" y="274" fill="#60A5FA" font-family="Playfair Display, serif" font-size="26" font-weight="700" text-anchor="middle">REST API (api/main.py)</text>
+                <text x="660" y="324" fill="#E7E7E7" font-family="Roboto Mono, monospace" font-size="18" text-anchor="middle">@app.exception_handler(ValueError)</text>
+                <text x="660" y="362" fill="#E07A72" font-family="Roboto Mono, monospace" font-size="19" text-anchor="middle">HTTP 400 · {"detail": ...}</text>
+                <text x="660" y="420" fill="#BEBEBE" font-family="Raleway, sans-serif" font-size="20" text-anchor="middle">Vue istemcisi seçili dilde gösterir</text>
+            </svg>
+        </div>
+        <div class="col-stack">
+            <div class="code reveal" data-d="4"><span class="c"># api/main.py — merkezi ValueError yakalayıcı</span>
+<span class="k">@app.exception_handler</span>(<span class="e">ValueError</span>)
+<span class="k">def</span> <span class="f">service_error</span>(request, error: <span class="e">ValueError</span>):
+    <span class="k">return</span> JSONResponse(
+        status_code=400,
+        content={<span class="s">"detail"</span>: i18n.translate(str(error))}
+    )</div>
+            <div class="panel reveal" data-d="5">
+                <h3>Neden Kritik?</h3>
+                <ul class="rules">
+                    <li><strong>Sıfır Tekrar:</strong> İş kuralı hatası yalnızca servis içinde tanımlanır; GUI ve Mobil aynı mesajı gösterir.</li>
+                    <li><strong>Çoklu Dil Tutarlılığı:</strong> <span class="mono">i18n.translate()</span> hatayı anlık olarak TR/EN diline çevirir.</li>
+                    <li><strong>Özel Hata Tabanı:</strong> <span class="mono">validators.py</span> içinde <span class="mono">HotelError(Exception)</span> tanımlıdır.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="foot-note">services/validators.py · api/main.py</div>
+    <div class="pager"><b>02</b> / 11</div>
+</section>
+
+<!-- =========================================
+     SLIDE 3 — GUEST & PHONE VALIDATION
+     ========================================= -->
+<section class="slide" data-n="III" aria-label="Girdi Doğrulama">
+    <div class="chrome">
+        <div class="wm"><span class="name">Loft<b>House</b></span><span class="sub">BOUTIQUE HOTEL</span></div>
+        <nav class="nav"><span>Genel</span><span class="on">Doğrulama</span><span>Çakışma</span><span>Kalıcılık</span><span>API &amp; AI</span><span>Testler</span></nav>
+    </div>
+    <div class="title-block">
+        <div class="eyebrow reveal" data-d="1">Girdi doğrulama · validators.py &amp; phone.py</div>
+        <h2 class="reveal" data-d="2">Geçersiz veri <span>kayıt öncesi engellenir</span></h2>
+    </div>
+    <div class="stage-2col">
+        <div class="code reveal" data-d="3"><span class="c"># services/validators.py</span>
+EMAIL_PATTERN = re.compile(<span class="s">r"^[^@\s]+@[^@\s]+\.[^@\s]+$"</span>)
+
+<span class="k">def</span> <span class="f">validate_guest_details</span>(full_name, email, phone):
+    clean_name = <span class="s">" "</span>.join(full_name.strip().split())
+    <span class="k">if</span> len(clean_name.split()) &lt; 2:
+        <span class="k">raise</span> <span class="e">ValueError</span>(<span class="s">"Please enter both first and last name."</span>)
+    <span class="k">if</span> sum(ch.isalpha() <span class="k">for</span> ch <span class="k">in</span> clean_name) &lt; 2:
+        <span class="k">raise</span> <span class="e">ValueError</span>(<span class="s">"Please enter a valid full name..."</span>)
+    validate_contact(email, phone)
+
+<span class="k">def</span> <span class="f">validate_contact</span>(email, phone):
+    <span class="k">if not</span> EMAIL_PATTERN.match(email.strip().lower()):
+        <span class="k">raise</span> <span class="e">ValueError</span>(<span class="s">"Please enter a valid email..."</span>)
+    err = validate_international_phone_number(phone.strip())
+    <span class="k">if</span> err:
+        <span class="k">raise</span> <span class="e">ValueError</span>(err)</div>
+        <div class="col-stack">
+            <div class="panel reveal" data-d="4">
+                <h3>33 Ülke Kodu · Uzunluk Sırası</h3>
+                <p><span class="mono">phone.py</span> ülke ön eklerini <strong>uzundan kısaya</strong> (<span class="mono">len(c[2]), reverse=True</span>) kontrol eder; böylece <span class="mono">+387</span> veya <span class="mono">+380</span> yanlışlıkla kısa bir kodla çakışmaz.</p>
+            </div>
+            <div class="panel reveal" data-d="5">
+                <h3>Canlı Girdi Koruması (<span class="mono">number_input.py</span>)</h3>
+                <ul class="rules">
+                    <li><strong>Tuş Anında Filtre:</strong> <span class="mono">bind_number_input()</span> harf girişini anında engeller.</li>
+                    <li><strong>İmleç Koruması:</strong> Araya yapıştırmada son kısım kırpılmaz, <span class="mono">BackSpace</span> boşlukları atlar.</li>
+                    <li><strong>Hane Limiti:</strong> Seçili ülkenin maksimum rakam sınırını aşan giriş reddedilir.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="foot-note">services/validators.py · services/phone.py · gui/number_input.py</div>
+    <div class="pager"><b>03</b> / 11</div>
+</section>
+
+<!-- =========================================
+     SLIDE 4 — PAYMENT VALIDATION
+     ========================================= -->
+<section class="slide" data-n="IV" aria-label="Ödeme Güvenliği">
+    <div class="chrome">
+        <div class="wm"><span class="name">Loft<b>House</b></span><span class="sub">BOUTIQUE HOTEL</span></div>
+        <nav class="nav"><span>Genel</span><span class="on">Doğrulama</span><span>Çakışma</span><span>Kalıcılık</span><span>API &amp; AI</span><span>Testler</span></nav>
+    </div>
+    <div class="title-block">
+        <div class="eyebrow reveal" data-d="1">Ödeme kuralları · services/payment.py</div>
+        <h2 class="reveal" data-d="2">Kart bilgileri <span>yalnızca doğrulanır, asla saklanmaz</span></h2>
+    </div>
+    <div class="stage-2col">
+        <div class="code reveal" data-d="3"><span class="c"># services/payment.py — GUI ve API ortak kuralı</span>
+<span class="k">def</span> <span class="f">validate_card_details</span>(holder, number, expiry, cvv, today=None):
+    <span class="k">if not</span> holder.strip():
+        <span class="k">return</span> i18n.t(<span class="s">"card_name_required"</span>)
+    <span class="k">if not</span> re.fullmatch(<span class="s">r"[0-9]{16}"</span>, number.replace(<span class="s">" "</span>, <span class="s">""</span>)):
+        <span class="k">return</span> i18n.t(<span class="s">"card_number_invalid"</span>)
+
+    m = re.fullmatch(<span class="s">r"([0-9]{2})/([0-9]{2})"</span>, expiry.strip())
+    <span class="k">if not</span> m:
+        <span class="k">return</span> i18n.t(<span class="s">"card_expiry_invalid"</span>)
+
+    month, year = int(m.group(1)), 2000 + int(m.group(2))
+    today = today <span class="k">or</span> datetime.date.today()
+    <span class="k">if</span> month &lt; 1 <span class="k">or</span> month &gt; 12:
+        <span class="k">return</span> i18n.t(<span class="s">"card_expiry_invalid"</span>)
+    <span class="k">if</span> (year, month) &lt; (today.year, today.month):
+        <span class="k">return</span> i18n.t(<span class="s">"card_expired"</span>)
+    <span class="k">if not</span> re.fullmatch(<span class="s">r"[0-9]{3,4}"</span>, cvv.strip()):
+        <span class="k">return</span> i18n.t(<span class="s">"card_cvv_invalid"</span>)
+    <span class="k">return None</span></div>
+        <div class="col-stack">
+            <div class="panel reveal" data-d="4">
+                <h3>Kritik Güvenlik Noktaları</h3>
+                <ul class="rules">
+                    <li><strong>Sıfır Kart Saklama:</strong> <span class="mono">Reservation</span> yalnızca <span class="mono">payment_method</span> ve <span class="mono">payment_status</span> ("Paid" / "Pay at Hotel") saklar.</li>
+                    <li><strong>SKT Karşılaştırması:</strong> <span class="mono">(year, month) &lt; (today.year, today.month)</span> ile süresi dolmuş kartlar reddedilir.</li>
+                    <li><strong>GUI'den Bağımsız:</strong> <span class="mono">api/main.py</span>, <span class="mono">gui/payment.py</span> yerine ortak servis modülünü çağırır.</li>
+                    <li><strong>Test Edilebilirlik:</strong> <span class="mono">today=None</span> ile testlerde sabit tarih sınır değerleri doğrulanır.</li>
+                </ul>
+            </div>
+            <div class="callout reveal" data-d="5">
+                <b>Mobil Form Tutarlılığı:</b> Vue formları <span class="mono">novalidate</span> kullanır; tarayıcı mesajı yerine Python servisinden dönen çevrilmiş hata gösterilir.
+            </div>
+        </div>
+    </div>
+    <div class="foot-note">services/payment.py · gui/payment.py · api/main.py</div>
+    <div class="pager"><b>04</b> / 11</div>
+</section>
+
+<!-- =========================================
+     SLIDE 5 — DATE OVERLAP & LESSONS.MD
+     ========================================= -->
+<section class="slide" data-n="V" aria-label="Tarih Çakışması">
+    <div class="chrome">
+        <div class="wm"><span class="name">Loft<b>House</b></span><span class="sub">BOUTIQUE HOTEL</span></div>
+        <nav class="nav"><span>Genel</span><span>Doğrulama</span><span class="on">Çakışma</span><span>Kalıcılık</span><span>API &amp; AI</span><span>Testler</span></nav>
+    </div>
+    <div class="title-block">
+        <div class="eyebrow reveal" data-d="1">Kritik algoritma · services/availability.py</div>
+        <h2 class="reveal" data-d="2">Tarih çakışması ve <span>döngüsel bağımlılık çözümü</span></h2>
+    </div>
+    <div class="stage-2col">
+        <div class="code reveal" data-d="3"><span class="c"># services/availability.py</span>
+NON_BLOCKING = (<span class="s">"cancelled"</span>, <span class="s">"checked_out"</span>, <span class="s">"completed"</span>)
+
+<span class="k">def</span> <span class="f">is_room_free</span>(room_id, checkin, checkout, reservations,
+                 branch_id=DEFAULT_BRANCH_ID, ignore_id=None):
+    <span class="k">for</span> raw <span class="k">in</span> reservations:
+        res = raw <span class="k">if</span> isinstance(raw, Reservation) <span class="k">else</span> Reservation.from_dict(raw)
+        <span class="k">if</span> ignore_id <span class="k">and</span> res.reservation_id == ignore_id:
+            <span class="k">continue</span>
+        <span class="k">if</span> res.status <span class="k">in</span> NON_BLOCKING:
+            <span class="k">continue</span>
+        <span class="k">if</span> res.branch_id != branch_id <span class="k">or</span> str(res.room_id) != str(room_id):
+            <span class="k">continue</span>
+        <span class="k">try</span>:
+            res_in  = date.fromisoformat(str(res.check_in)[:10])
+            res_out = date.fromisoformat(str(res.check_out)[:10])
+            <span class="k">if</span> res_in &lt; checkout <span class="k">and</span> res_out &gt; checkin:
+                <span class="k">return False</span>
+        <span class="k">except</span> <span class="e">ValueError</span>:
+            <span class="k">continue</span>
+    <span class="k">return True</span></div>
+        <div class="col-stack">
+            <div class="panel reveal" data-d="4">
+                <h3>4 Kritik Kod Koruması</h3>
+                <ul class="rules">
+                    <li><strong>Kendi Kaydını Atla:</strong> Güncellemede <span class="mono">ignore_id</span> ile kendi eski tarihleriyle çakışma önlenir.</li>
+                    <li><strong>Aynı Gün Giriş–Çıkış:</strong> Katı <span class="mono">&lt;</span> / <span class="mono">&gt;</span> sayesinde çıkış gününe yeni giriş kabul edilir.</li>
+                    <li><strong>Şube İzolasyonu:</strong> 5 şube aynı oda numaralarını (101–402) paylaşır; <span class="mono">branch_id</span> şubeleri ayırır.</li>
+                    <li><strong>Bozuk Tarih Toleransı:</strong> <span class="mono">except ValueError: continue</span> tek bir bozuk kaydın aramayı çökertmesini önler.</li>
+                </ul>
+            </div>
+            <div class="callout reveal" data-d="5">
+                <b>LESSONS.md Kuralı:</b> "İki dosya asla birbirini import etmemeli." <span class="mono">is_room_free()</span> saf fonksiyon olduğu için <span class="mono">ReservationManager</span>, <span class="mono">AvailabilityService</span>'e bağımlı olmaz.
+            </div>
+        </div>
+    </div>
+    <div class="foot-note">services/availability.py · LESSONS.md</div>
+    <div class="pager"><b>05</b> / 11</div>
+</section>
+
+<!-- =========================================
+     SLIDE 6 — RESERVATION LIFECYCLE
+     ========================================= -->
+<section class="slide" data-n="VI" aria-label="Durum Makinesi">
+    <div class="chrome">
+        <div class="wm"><span class="name">Loft<b>House</b></span><span class="sub">BOUTIQUE HOTEL</span></div>
+        <nav class="nav"><span>Genel</span><span>Doğrulama</span><span class="on">Çakışma</span><span>Kalıcılık</span><span>API &amp; AI</span><span>Testler</span></nav>
+    </div>
+    <div class="title-block">
+        <div class="eyebrow reveal" data-d="1">Durum makinesi · reservation_manager.py &amp; entities.py</div>
+        <h2 class="reveal" data-d="2">Sınır değerleri ve <span>otomatik durum senkronizasyonu</span></h2>
+    </div>
+    <div class="stage-equal">
+        <div class="code reveal" data-d="3"><span class="c"># services/reservation_manager.py — create_reservation</span>
+<span class="k">if</span> checkin &lt; datetime.date.today():
+    <span class="k">raise</span> <span class="e">ValueError</span>(<span class="s">"Check-in date cannot be in the past."</span>)
+<span class="k">if</span> checkout &lt;= checkin:
+    <span class="k">raise</span> <span class="e">ValueError</span>(<span class="s">"Check-out date must be after check-in date."</span>)
+<span class="k">if</span> guests_count &lt; 1 <span class="k">or</span> guests_count &gt; room.capacity:
+    <span class="k">raise</span> <span class="e">ValueError</span>(f<span class="s">"Room #{room.id} supports 1..{room.capacity}"</span>)
+
+<span class="c"># Benzersiz LH-XXXXXX kodu (çakışma korumalı)</span>
+reservation_id = f<span class="s">"LH-{uuid.uuid4().hex[:6].upper()}"</span>
+<span class="k">while</span> reservation_id <span class="k">in</span> existing_ids:
+    reservation_id = f<span class="s">"LH-{uuid.uuid4().hex[:6].upper()}"</span>
+
+<span class="c"># Durum geçiş koruması (update / check-in)</span>
+<span class="k">if</span> res_obj.status <span class="k">not in</span> (<span class="s">"active"</span>, <span class="s">"checked_in"</span>):
+    <span class="k">raise</span> <span class="e">ValueError</span>(f<span class="s">"{res_obj.status} cannot be modified."</span>)</div>
+        <div class="col-stack">
+            <div class="code reveal" data-d="4"><span class="c"># models/entities.py — otomatik tamamlanma</span>
+<span class="k">if</span> status != <span class="s">"cancelled"</span> <span class="k">and</span> checkout_date &lt;= today:
+    status = <span class="s">"completed"</span>
+
+<span class="c"># reservation_manager.py — dosyayla eşitle</span>
+<span class="k">if</span> reservation.status != stored_status:
+    raw[<span class="s">"status"</span>] = reservation.status
+    status_changed = <span class="k">True</span>
+<span class="k">if</span> status_changed:
+    self.storage.save_reservations(raw_reservations)</div>
+            <div class="panel reveal" data-d="5">
+                <h3>Kritik Durum Korumaları</h3>
+                <ul class="rules">
+                    <li><strong>Check-in Kilidi:</strong> Yalnızca <span class="mono">active</span> rezervasyonlar check-in olabilir.</li>
+                    <li><strong>İptal/Tamamlanma:</strong> İptal edilmiş veya tamamlanmış kayıtlar değiştirilemez.</li>
+                    <li><strong>Yeniden Fiyatlandırma:</strong> Tarih değişince <span class="mono">pricing.calculate_stay_price()</span> yeniden çalışır.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="foot-note">services/reservation_manager.py · models/entities.py</div>
+    <div class="pager"><b>06</b> / 11</div>
+</section>
+
+<!-- =========================================
+     SLIDE 7 — ATOMIC JSON STORAGE
+     ========================================= -->
+<section class="slide" data-n="VII" aria-label="Atomik JSON Kaydı">
+    <div class="chrome">
+        <div class="wm"><span class="name">Loft<b>House</b></span><span class="sub">BOUTIQUE HOTEL</span></div>
+        <nav class="nav"><span>Genel</span><span>Doğrulama</span><span>Çakışma</span><span class="on">Kalıcılık</span><span>API &amp; AI</span><span>Testler</span></nav>
+    </div>
+    <div class="title-block">
+        <div class="eyebrow reveal" data-d="1">Veri bütünlüğü · services/storage.py</div>
+        <h2 class="reveal" data-d="2">Atomik yazma ile <span>dosya bozulmasını önleme</span></h2>
+    </div>
+    <div class="stage-2col">
+        <div class="code reveal" data-d="3"><span class="c"># services/storage.py — güvenli okuma &amp; atomik yazma</span>
+<span class="k">def</span> <span class="f">load_list</span>(self, filepath: Path, key=None) -&gt; list:
+    <span class="k">if not</span> filepath.exists():
+        <span class="k">return</span> []
+    <span class="k">try</span>:
+        <span class="k">with</span> open(filepath, <span class="s">"r"</span>, encoding=<span class="s">"utf-8"</span>) <span class="k">as</span> f:
+            data = json.load(f)
+        ...
+    <span class="k">except</span> (<span class="e">json.JSONDecodeError</span>, <span class="e">OSError</span>):
+        <span class="k">return</span> []
+
+<span class="k">def</span> <span class="f">save_list</span>(self, filepath: Path, items: list, key=None):
+    filepath.parent.mkdir(parents=<span class="k">True</span>, exist_ok=<span class="k">True</span>)
+    tmp = filepath.with_suffix(filepath.suffix + <span class="s">".tmp"</span>)
+    <span class="k">with</span> open(tmp, <span class="s">"w"</span>, encoding=<span class="s">"utf-8"</span>) <span class="k">as</span> f:
+        json.dump(payload, f, indent=4, ensure_ascii=<span class="k">False</span>)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, filepath)   <span class="c"># atomik değişim</span></div>
+        <div>
+            <div class="step-card reveal" data-d="4"><i>1</i><div><b>Önce .tmp + fsync(), sonra os.replace()</b><span>Elektrik kesintisinde veya ani kapanmada asıl JSON dosyası yarı yazılmış kalmaz.</span></div></div>
+            <div class="step-card reveal" data-d="5"><i>2</i><div><b>Bozuk JSON Toleransı</b><span><span class="mono">JSONDecodeError</span> ve <span class="mono">OSError</span> yakalanır; uygulama çökmeden boş liste döner.</span></div></div>
+            <div class="step-card reveal" data-d="6"><i>3</i><div><b>Geriye Dönük Dosya Uyumluluğu</b><span>Eski <span class="mono">reservasitions.json</span> dosyası mevcutsa otomatik algılanır; veri kaybı olmaz.</span></div></div>
+            <div class="step-card reveal" data-d="7"><i>4</i><div><b>2 Saniyede Masaüstü–API Senkronizasyonu</b><span><span class="mono">last_modified()</span> (<span class="mono">st_mtime_ns</span>) değişince yönetici paneli otomatik yenilenir.</span></div></div>
+        </div>
+    </div>
+    <div class="foot-note">services/storage.py · Veri Kalıcılığı ve Eşzamanlılık</div>
+    <div class="pager"><b>07</b> / 11</div>
+</section>
+
+<!-- =========================================
+     SLIDE 8 — AUTH & API GUARDS
+     ========================================= -->
+<section class="slide" data-n="VIII" aria-label="Yetki ve API Güvenliği">
+    <div class="chrome">
+        <div class="wm"><span class="name">Loft<b>House</b></span><span class="sub">BOUTIQUE HOTEL</span></div>
+        <nav class="nav"><span>Genel</span><span>Doğrulama</span><span>Çakışma</span><span>Kalıcılık</span><span class="on">API &amp; AI</span><span>Testler</span></nav>
+    </div>
+    <div class="title-block">
+        <div class="eyebrow reveal" data-d="1">Güvenlik &amp; API korumaları · gui/app.py &amp; api/main.py</div>
+        <h2 class="reveal" data-d="2">Yetkisiz erişim engeli ve <span>401 / 404 korumaları</span></h2>
+    </div>
+    <div class="stage-equal">
+        <div class="col-stack">
+            <div class="code reveal" data-d="3"><span class="c"># gui/app.py — yetkisiz admin ekranı engeli</span>
+<span class="k">def</span> <span class="f">show</span>(self, name, **options):
+    <span class="k">if</span> name == <span class="s">"admin"</span> <span class="k">and not</span> self.is_admin:
+        name = <span class="s">"login"</span>
+    old = self.page
+    self.page = PAGES[name](self.root, self, **options)
+    <span class="k">if</span> old:
+        old.pack_forget()
+        self.root.after(50, old.destroy)  <span class="c"># güvenli temizlik</span></div>
+            <div class="panel reveal" data-d="5">
+                <h3>Masaüstü Kritik Noktalar</h3>
+                <ul class="rules">
+                    <li><strong>Gecikmeli destroy():</strong> <span class="mono">after(50, old.destroy)</span> ile Tkinter olay kuyruğundaki çökme hataları önlenir.</li>
+                    <li><strong>Durum Koruma:</strong> <span class="mono">refresh_current_page()</span> dil/kur değişiminde aktif şube ve sekmeyi korur.</li>
+                </ul>
+            </div>
+        </div>
+        <div class="col-stack">
+            <div class="code reveal" data-d="4"><span class="c"># api/main.py — HTTP Basic &amp; 404 kaynak koruması</span>
+<span class="k">def</span> <span class="f">require_admin</span>(cred: HTTPBasicCredentials = Depends(sec)):
+    <span class="k">if not</span> hotel.check_login(cred.username, cred.password):
+        <span class="k">raise</span> <span class="e">HTTPException</span>(401, <span class="s">"Wrong username or password."</span>)
+
+<span class="k">def</span> <span class="f">find_branch</span>(branch_id: str):
+    <span class="k">for</span> branch <span class="k">in</span> hotel.load_branches():
+        <span class="k">if</span> branch.id == branch_id:
+            <span class="k">return</span> branch
+    <span class="k">raise</span> <span class="e">HTTPException</span>(404, f<span class="s">"Hotel '{branch_id}' not found."</span>)</div>
+            <div class="panel reveal" data-d="6">
+                <h3>API Katmanı Korumaları</h3>
+                <ul class="rules">
+                    <li><strong>Router Kilidi:</strong> Tüm <span class="mono">/admin/*</span> uç noktaları <span class="mono">Depends(require_admin)</span> ile korunur.</li>
+                    <li><strong>Açık 404:</strong> <span class="mono">get_branch()</span> varsayılana düşerken API <span class="mono">find_branch()</span> ile 404 döner.</li>
+                    <li><strong>Geçici PDF:</strong> Fiş PDF'leri <span class="mono">TemporaryDirectory()</span> içinde üretilip anında silinir.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="foot-note">gui/app.py · api/main.py</div>
+    <div class="pager"><b>08</b> / 11</div>
+</section>
+
+<!-- =========================================
+     SLIDE 9 — JARVIS AI & AUDIO RESILIENCE
+     ========================================= -->
+<section class="slide" data-n="IX" aria-label="Jarvis Dayanıklılık">
+    <div class="chrome">
+        <div class="wm"><span class="name">Loft<b>House</b></span><span class="sub">BOUTIQUE HOTEL</span></div>
+        <nav class="nav"><span>Genel</span><span>Doğrulama</span><span>Çakışma</span><span>Kalıcılık</span><span class="on">API &amp; AI</span><span>Testler</span></nav>
+    </div>
+    <div class="title-block">
+        <div class="eyebrow reveal" data-d="1">Dayanıklılık · services/jarvis.py</div>
+        <h2 class="reveal" data-d="2">Jarvis: <span>AI yedekleme zinciri, SSL ve süreç temizliği</span></h2>
+    </div>
+    <div class="stage-2col">
+        <div class="code reveal" data-d="3"><span class="c"># services/jarvis.py — 3 kademeli AI yedekleme &amp; anahtar maskeleme</span>
+<span class="k">for</span> model <span class="k">in</span> (GEMINI_MODEL, GEMINI_FALLBACK_MODEL):
+    <span class="k">try</span>:
+        <span class="k">with</span> urllib.request.urlopen(req, timeout=15) <span class="k">as</span> resp:
+            payload = json.loads(resp.read().decode(<span class="s">"utf-8"</span>))
+        <span class="k">break</span>
+    <span class="k">except</span> <span class="e">urllib.error.HTTPError</span> <span class="k">as</span> err:
+        <span class="k">if</span> model == GEMINI_MODEL <span class="k">and</span> err.code <span class="k">in</span> (429, 503):
+            <span class="k">continue</span>   <span class="c"># yedek Gemini modeline geç</span>
+        msg = msg.replace(api_key, <span class="s">"[REDACTED]"</span>)[:500]
+        <span class="k">return None</span>    <span class="c"># _groq_response() devreye girer</span>
+    <span class="k">except</span> (<span class="e">TimeoutError</span>, <span class="e">URLError</span>, <span class="e">JSONDecodeError</span>):
+        <span class="k">return None</span>    <span class="c"># Groq veya yerel yanıt devralır</span></div>
+        <div class="col-stack">
+            <div class="panel reveal" data-d="4">
+                <h3>Ses, Ağ ve Süreç Kritik Noktaları</h3>
+                <ul class="rules">
+                    <li><strong>Anahtar Maskeleme:</strong> Hata loglarında <span class="mono">api_key</span> mutlaka <span class="mono">[REDACTED]</span> ile gizlenir.</li>
+                    <li><strong>3 Kademeli SSL:</strong> <span class="mono">_transcribe_wav()</span> önce <span class="mono">certifi</span>, sonra sistem SSL, ardından yedek bağlam dener.</li>
+                    <li><strong>Zombi Süreç Engeli:</strong> <span class="mono">_stop_child_process()</span> sırayla <span class="mono">STOP → terminate() → kill()</span> uygular.</li>
+                    <li><strong>Konuşma Çakışması:</strong> <span class="mono">_speak_gen</span> ve <span class="mono">bg_cooldown_until</span> kendi sesini komut sanmasını önler.</li>
+                </ul>
+            </div>
+            <div class="callout reveal" data-d="5">
+                <b>Çevrimdışı Güvenlik:</b> İnternet veya API anahtarı yoksa Jarvis çökmez; yerel komut ayrıştırıcı tüm otel işlemlerini sürdürür.
+            </div>
+        </div>
+    </div>
+    <div class="foot-note">services/jarvis.py · Gemini · Groq · Mikrofon &amp; TTS</div>
+    <div class="pager"><b>09</b> / 11</div>
+</section>
+
+<!-- =========================================
+     SLIDE 10 — AUTOMATED TEST MATRIX
+     ========================================= -->
+<section class="slide" data-n="X" aria-label="Test Güvencesi">
+    <div class="chrome">
+        <div class="wm"><span class="name">Loft<b>House</b></span><span class="sub">BOUTIQUE HOTEL</span></div>
+        <nav class="nav"><span>Genel</span><span>Doğrulama</span><span>Çakışma</span><span>Kalıcılık</span><span>API &amp; AI</span><span class="on">Testler</span></nav>
+    </div>
+    <div class="title-block">
+        <div class="eyebrow reveal" data-d="1">Doğrulama matrisi · tests/</div>
+        <h2 class="reveal" data-d="2">Her kritik nokta <span>10 test paketiyle</span> güvence altında</h2>
+    </div>
+    <div class="test-wrap">
+        <table class="t-grid reveal" data-d="3">
+            <thead>
+                <tr>
+                    <th style="width:26%">Kritik Kod Noktası</th>
+                    <th style="width:44%">Test Edilen Hata ve Sınır Senaryoları</th>
+                    <th style="width:30%">Test Dosyası (tests/)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td><b>Rezervasyon &amp; Tarih</b></td><td>Geçmiş tarih, ters tarih, kapasite aşımı, çakışma, ülke kodlu telefon</td><td class="m">test_booking_validation.py</td></tr>
+                <tr><td><b>Durum Yaşam Döngüsü</b></td><td>Otomatik completed geçişi, check-in/out kısıtları, iptal koruması</td><td class="m">test_reservation_status.py</td></tr>
+                <tr><td><b>Kart Ödeme Kuralları</b></td><td>16 hane, geçmiş SKT, geçersiz ay/CVV, kart verisinin saklanmaması</td><td class="m">test_payment.py</td></tr>
+                <tr><td><b>Jarvis AI &amp; Ses</b></td><td>429/503 yedek model, Groq geçişi, anahtar maskeleme, mikrofon hataları</td><td class="m">test_jarvis_gemini / audio / language</td></tr>
+                <tr><td><b>Analitik, Dil &amp; Arayüz</b></td><td>Doluluk/gelir hesabı, TR/EN &amp; kur çevrimi, canlı rakam girişi, kaydırma</td><td class="m">test_analytics / i18n / number_input / scroll</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="foot-note">pytest -v tests/</div>
+    <div class="pager"><b>10</b> / 11</div>
+</section>
+
+<!-- =========================================
+     SLIDE 11 — CLOSING + LAUNCH BUTTON (5→0)
+     ========================================= -->
+<section class="slide" data-n="XI" aria-label="Kapanış">
+    <div class="s11-bg zoom"></div>
+    <div class="thanks">
+        <div class="ty reveal" data-d="1">Teşekkürler</div>
+        <div class="q reveal" data-d="3">Sorularınız?</div>
+    </div>
+    <div class="pager"><b>11</b> / 11</div>
+</section>
+
+</main>
+</div>
+
+<div class="progress" id="progress"></div>
+
+<script>
+/* ===========================================
+   SLIDE PRESENTATION CONTROLLER
+   Arrows / Space / PageUp/Down / Home/End,
+   mouse wheel, touch swipe. #N in the URL opens slide N.
+   =========================================== */
+class SlidePresentation {
+    constructor() {
+        this.slides = document.querySelectorAll('.slide');
+        this.current = 0;
+        this.stage = document.getElementById('deckStage');
+        this.progress = document.getElementById('progress');
+        this.wheelLock = false;
+        this.setupStageScale();
+        this.setupKeyboardNav();
+        this.setupWheelNav();
+        this.setupTouchNav();
+        this.show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+    }
+    setupStageScale() {
+        const scale = () => {
+            const f = Math.min(innerWidth / 1920, innerHeight / 1080);
+            this.stage.style.transform = `translate(${(innerWidth - 1920 * f) / 2}px, ${(innerHeight - 1080 * f) / 2}px) scale(${f})`;
+        };
+        scale();
+        addEventListener('resize', scale);
+    }
+    setupKeyboardNav() {
+        document.addEventListener('keydown', (e) => {
+            if (document.body.classList.contains('editing')) return;
+            if (['ArrowRight', 'ArrowDown', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); this.next(); }
+            if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); this.prev(); }
+            if (e.key === 'Home') this.show(0);
+            if (e.key === 'End') this.show(this.slides.length - 1);
+        });
+    }
+    setupWheelNav() {
+        addEventListener('wheel', (e) => {
+            if (this.wheelLock || document.body.classList.contains('editing')) return;
+            this.wheelLock = true;
+            e.deltaY > 0 ? this.next() : this.prev();
+            setTimeout(() => (this.wheelLock = false), 800);
+        }, { passive: true });
+    }
+    setupTouchNav() {
+        let sx = 0, sy = 0;
+        addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+        addEventListener('touchend', (e) => {
+            const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+            if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) dx < 0 ? this.next() : this.prev();
+        });
+    }
+    next() { this.show(this.current + 1); }
+    prev() { this.show(this.current - 1); }
+    show(i) {
+        this.current = Math.max(0, Math.min(i, this.slides.length - 1));
+        this.slides.forEach((s, n) => {
+            s.classList.toggle('active', n === this.current);
+            s.classList.toggle('visible', n === this.current);
+        });
+        this.progress.style.width = ((this.current + 1) / this.slides.length * 100) + '%';
+    }
+}
+const deck = new SlidePresentation();
+
+/* ===========================================
+   INLINE EDITOR — E or top-left corner toggles;
+   edits auto-save to localStorage; Ctrl+S downloads a copy
+   =========================================== */
+const editor = {
+    isActive: false,
+    key: 'lofthouse-kritik-kod-tr-v1',
+    targets() { return document.querySelectorAll('.slide h2, .slide h3, .slide li, .slide td, .slide .eyebrow, .slide b, .slide p, .slide .q, .slide .ty, .slide .sub'); },
+    toggleEditMode() {
+        this.isActive = !this.isActive;
+        document.body.classList.toggle('editing', this.isActive);
+        document.getElementById('editToggle').classList.toggle('active', this.isActive);
+        this.targets().forEach(el => el.setAttribute('contenteditable', this.isActive ? 'true' : 'false'));
+        if (!this.isActive) this.save();
+    },
+    save() { try { localStorage.setItem(this.key, document.getElementById('deckStage').innerHTML); } catch (_) {} },
+    restore() {
+        try {
+            const h = localStorage.getItem(this.key);
+            if (h) { document.getElementById('deckStage').innerHTML = h; deck.slides = document.querySelectorAll('.slide'); deck.show(deck.current); }
+        } catch (_) {}
+    },
+    download() {
+        if (this.isActive) this.toggleEditMode();
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob(['<!DOCTYPE html>\n' + document.documentElement.outerHTML], { type: 'text/html' }));
+        a.download = 'lofthouse-kritik-kod-sunumu.html'; a.click();
+    }
+};
+editor.restore();
+document.getElementById('deckStage').addEventListener('input', () => editor.save());
+
+const editToggle = document.getElementById('editToggle');
+const hotzone = document.querySelector('.edit-hotzone');
+let hideTimeout = null;
+editToggle.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('mouseenter', () => { clearTimeout(hideTimeout); editToggle.classList.add('show'); });
+hotzone.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+editToggle.addEventListener('mouseenter', () => clearTimeout(hideTimeout));
+editToggle.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+document.addEventListener('keydown', (e) => {
+    if ((e.key === 'e' || e.key === 'E') && e.target.getAttribute('contenteditable') !== 'true') editor.toggleEditMode();
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); editor.download(); }
+});
+
+/* ===========================================
+   LAUNCH BUTTON + 5 → 0 PULSE COUNTDOWN (last slide)
+   Exact 1:1 from lofthotel-presentation.html
+   Click → 5…0 pulse countdown → presentation/launcher.py
+   starts main.py. Esc cancels.
+   =========================================== */
+const SPARK_COLORS = ['#D4C07F', '#FFFFFF', '#BFAA66'];
+
+function addSparks(parent, count, minDist, maxDist) {
+    for (let i = 0; i < count; i++) {
+        const spark = document.createElement('span');
+        spark.className = 'spark';
+        spark.style.setProperty('--a', (360 / count * i + Math.random() * 8) + 'deg');
+        spark.style.setProperty('--dist', (minDist + Math.random() * (maxDist - minDist)) + 'px');
+        spark.style.setProperty('--c', SPARK_COLORS[i % SPARK_COLORS.length]);
+        spark.style.setProperty('--delay', (i % 2 ? 0.8 : 0) + 's');
+        parent.appendChild(spark);
+    }
+}
+
+const lastSlide = deck.slides[deck.slides.length - 1];
+if (!lastSlide.querySelector('.launch')) {
+    const launch = document.createElement('div');
+    launch.className = 'launch reveal';
+    launch.dataset.d = '5';
+    launch.innerHTML = '<button class="launch-btn" type="button">Uygulamayı başlat</button>';
+    addSparks(launch, 18, 220, 300);
+    lastSlide.appendChild(launch);
+
+    const hint = document.createElement('div');
+    hint.className = 'launch-hint reveal';
+    hint.dataset.d = '7';
+    hint.textContent = 'Canlı demo · LoftHouse';
+    lastSlide.appendChild(hint);
+}
+
+const countdown = document.createElement('div');
+countdown.className = 'countdown';
+countdown.innerHTML = `
+    <div class="core"></div>
+    <div class="caption">LoftHouse başlatılıyor</div>
+    <div class="hint">Esc · iptal</div>`;
+document.body.appendChild(countdown);
+const core = countdown.querySelector('.core');
+let countdownTimers = [];
+
+function beat(n) {
+    core.querySelectorAll('.num').forEach(old => {
+        old.classList.add('out');
+        setTimeout(() => old.remove(), 300);
+    });
+    const num = document.createElement('div');
+    num.className = 'num';
+    num.textContent = n;
+    core.appendChild(num);
+
+    core.classList.remove('beat');
+    void core.offsetWidth;
+    core.classList.add('beat');
+
+    const waves = n === 0 ? 4 : 2;
+    for (let i = 0; i < waves; i++) {
+        const wave = document.createElement('div');
+        wave.className = 'wave';
+        wave.style.setProperty('--delay', (i * 0.18) + 's');
+        wave.style.setProperty('--to', n === 0 ? 4 : 2.4);
+        countdown.appendChild(wave);
+        setTimeout(() => wave.remove(), 2200);
+    }
+}
+
+function startCountdown() {
+    if (countdown.classList.contains('on')) return;
+    countdown.classList.add('on');
+    for (let n = 5; n >= 0; n--) {
+        countdownTimers.push(setTimeout(() => beat(n), (5 - n) * 1000));
+    }
+    countdownTimers.push(setTimeout(() => {
+        fetch('/launch')
+            .catch(() => alert('Önce başlatıcıyı çalıştırın: python presentation/launcher.py'))
+            .finally(stopCountdown);
+    }, 5800));
+}
+
+function stopCountdown() {
+    countdownTimers.forEach(clearTimeout);
+    countdownTimers = [];
+    countdown.classList.remove('on');
+    countdown.querySelectorAll('.num, .wave').forEach(el => el.remove());
+}
+
+document.addEventListener('click', (e) => {
+    if (e.target.closest('.launch-btn') && !document.body.classList.contains('editing')) startCountdown();
+});
+document.addEventListener('keydown', (e) => {
+    if (!countdown.classList.contains('on')) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    if (e.key === 'Escape') stopCountdown();
+}, true);
+addEventListener('wheel', (e) => {
+    if (countdown.classList.contains('on')) e.stopImmediatePropagation();
+}, { capture: true, passive: true });
+</script>
+</body>
+</html>
